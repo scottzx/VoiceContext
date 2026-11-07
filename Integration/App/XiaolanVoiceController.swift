@@ -125,6 +125,8 @@ final class XiaolanVoiceController: ObservableObject {
             throw ModeError.unavailable(error.localizedDescription)
         }
         guard activationID == activation, foreground else { throw ModeError.inactive }
+        // Lock the main session's composer from the start, before the first command.
+        let mainSessionID = continuing ? nil : await AgentStore.shared.loadAgent(XiaolanAgent.id)?.mainSessionId
         guard await IndependentVoiceInput.requestMicrophonePermission() else {
             if activationID == activation { activationID = nil }
             let reason = "未获得麦克风权限，请在系统设置中允许麦克风后重试。"
@@ -147,7 +149,7 @@ final class XiaolanVoiceController: ObservableObject {
         isEnabled = true
         isPaused = false
         error = nil
-        if !continuing { sessionID = nil; lastCommand = ""; lastAnswer = "" }
+        if !continuing { sessionID = mainSessionID; lastCommand = ""; lastAnswer = "" }
         do { try listen() } catch {
             if continuing { pause() } else { disable() }
             self.error = error.localizedDescription
@@ -441,25 +443,25 @@ final class XiaolanVoiceController: ObservableObject {
     }
 
     private func voiceSession(id: UUID, generation: UInt64) async -> String? {
-        let runner = IOSAgentSessionRunner.shared
         do { try await XiaolanAgent.ensure() } catch {
             report(error.localizedDescription, id: id)
             return nil
         }
         guard accepts(id, generation: generation) else { return nil }
-        if let existing = sessionID, await ChatStore.shared.sessionExists(id: existing),
-           !(await XiaolanAgent.ownsSession(existing)) {
-            sessionID = nil
+        if let existing = sessionID {
+            let exists = await ChatStore.shared.sessionExists(id: existing)
+            let owned = await XiaolanAgent.ownsSession(existing)
+            if !exists || !owned { sessionID = nil }
         }
         if sessionID == nil {
-            guard let created = await runner.createSession(.init(agentId: XiaolanAgent.id, source: "xiaolan_voice", role: "main", toolPolicy: "orchestrator")),
-                  await XiaolanAgent.ownsSession(created) else {
+            // Voice always talks to Xiaolan's single main session, recreated if deleted.
+            guard let main = await AgentStore.shared.openMainSession(for: XiaolanAgent.id),
+                  await XiaolanAgent.ownsSession(main) else {
                 report("未能建立语音任务会话，请检查聊天模型配置。", id: id)
                 return nil
             }
             guard accepts(id, generation: generation) else { return nil }
-            sessionID = created
-            await ChatStore.shared.updateSessionTitle(created, title: "小蓝同学 · 语音模式")
+            sessionID = main
         }
         guard let sessionID, accepts(id, generation: generation), await ChatStore.shared.sessionExists(id: sessionID) else {
             report("语音会话已被删除，请关闭后重新开启语音模式。", id: id)

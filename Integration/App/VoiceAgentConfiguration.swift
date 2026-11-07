@@ -13,7 +13,8 @@ enum VoiceAgentConfiguration {
         }
         AsyncTaskNoticeManager.shared.historyOnlyTaskTypes.insert("story_playback")
         AgentRuntimePolicies.hostTools = [YimaItemsAgentTool.definition, YimaPlacesAgentTool.definition, AppNavigationTool.definition, AppPresentationTool.definition]
-        AgentRuntimePolicies.hiddenAgentIDs.insert(XiaolanAgent.id)
+        AgentRuntimePolicies.primaryAgentID = XiaolanAgent.id
+        AgentRuntimePolicies.mainSessionSources[XiaolanAgent.id] = "xiaolan_voice"
         let shared: Set<String> = ["answer_user", "apple_native", "yima_items", "memory_get", "memory_write"]
         let common = shared.union(SubagentTools.names)
         let reply = AgentReplyDeliveryPolicy(

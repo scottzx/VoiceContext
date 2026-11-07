@@ -69,6 +69,10 @@ enum AgentRuntimePolicies {
         return result
     }
     static var hiddenAgentIDs: Set<String> = []
+    /// The host's primary assistant, listed first in the chat roster.
+    static var primaryAgentID: String?
+    /// Main sessions of these agents are created with a host source instead of "agent".
+    static var mainSessionSources: [String: String] = [:]
 
     static func register(source: String, policy: AgentRuntimePolicy) {
         sources[source] = policy

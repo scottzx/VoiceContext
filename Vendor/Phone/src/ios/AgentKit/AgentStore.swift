@@ -173,15 +173,17 @@ final class AgentStore: ObservableObject {
     /// — the only difference is the `linkSession` stamp afterwards.
     func openMainSession(for agentId: String) async -> String? {
         guard var target = await loadAgent(agentId) else { return nil }
+        let source = AgentRuntimePolicies.mainSessionSources[agentId] ?? "agent"
 
         if let existing = target.mainSessionId,
-           await ChatStore.shared.getSession(existing) != nil {
+           let session = await ChatStore.shared.getSession(existing),
+           source == "agent" || session.source == source {
             return existing
         }
 
         guard let sid = await sessionRunner.createSession(AgentSessionCreateRequest(
             agentId: agentId,
-            source: "agent",
+            source: source,
             role: AgentRunRole.main.rawValue,
             toolPolicy: target.toolPolicy.rawValue,
             defaultModelEntryId: target.defaultModelEntryId

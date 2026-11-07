@@ -909,7 +909,16 @@ struct AgentListView: View {
     private var unifiedChats: [UnifiedChatItem] {
         let direct = filteredAgents.map(UnifiedChatItem.direct)
         let group = filteredGroups.map(UnifiedChatItem.group)
-        return (direct + group).sorted { chatUpdatedAt($0) > chatUpdatedAt($1) }
+        return (direct + group).sorted {
+            let primary0 = isPrimary($0), primary1 = isPrimary($1)
+            if primary0 != primary1 { return primary0 }
+            return chatUpdatedAt($0) > chatUpdatedAt($1)
+        }
+    }
+
+    private func isPrimary(_ item: UnifiedChatItem) -> Bool {
+        if case .direct(let agent) = item { return agent.id == AgentRuntimePolicies.primaryAgentID }
+        return false
     }
 
     private func chatUpdatedAt(_ item: UnifiedChatItem) -> Date {
