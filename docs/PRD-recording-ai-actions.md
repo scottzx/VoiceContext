@@ -41,7 +41,7 @@
 | --- | --- | --- |
 | 录音与 ASR | 统一 Recording、分片 / 导入音频处理、处理队列、重试、恢复、逐字稿编辑、音频保留与清理 | F01：重转写保护、音频可用性预检、完整性与缺口显式化；F08：保留与恢复的冲突规则 |
 | 开放文稿 | `voice-context/transcript@1`，revision、segment ID、时间 / 样本范围、JSON / Markdown 发布 | F02：一次 AI 运行固化版本与统一产物协议；兼容旧文稿 |
-| Agent 入口 | 详情菜单“交给智能体”；模型可用性检查；Source 刷新后打开预填聊天草稿，用户发送后执行 | F03：会议整理选择、状态、返回结果和证据引用；沿用用户主动发起原则 |
+| Agent 入口 | 详情菜单「生成会议纪要」（2026-11-15 起不再提供「交给智能体」）；有逐字稿才可点，点下后按录音库发布路径跑两步流水线 | F03：会议整理选择、状态、返回结果和证据引用；沿用用户主动发起原则 |
 | AI 文件 | 独立 Source 快照与 `Generated/<recordingID>/`；详情可列文件并 QuickLook 预览 | F02 / F03：结果类型、来源校验、完成提交、失败恢复和历史版本 |
 | 公开纪要 Skill | complete / meeting 校验、用户模板、来源头、原文保护；脚本生成骨架，由 Agent 依据证据填内容 | F02：统一手机与公开 Skill 输出入口；F03：内容语义和长文覆盖验收 |
 | 思维导图 | 可借通用 Agent 生成任意文件；未见专属树模型、生成契约或预览流程 | F04：导图树、节点来源和可操作预览 |
@@ -120,6 +120,8 @@
 - 段落和关键决策支持结构化原文引用；点击能定位逐字稿并在音频仍可用时回听。
 - 长会议信息按稳定 segment / 时间范围分段读取与合并；记录已覆盖范围和未覆盖范围。通用 `file_read` 已有分页能力，本次增加会议语义的覆盖核对，避免摘要仅代表文件开头。
 - 结果支持查看、分享、打开关联聊天、选择历史版本及基于新版重新整理。无产物、格式损坏、生成失败和来源已删除分别呈现。
+
+2026-11-15 实现记录（与上文默认路径的差异，待产品确认）：纪要改为按逐字稿两步生成——先精修逐字稿，再据精修稿出纪要；两步跑在只读写文本的最简运行时（`file_read` / `file_write` / `file_edit` / 只读 `memory_get`，无 shell、无浏览器、无联网检索）。入口为录音详情「生成会议纪要」，不走聊天草稿；同日已移除「交给智能体」。来源按录音库实际发布路径读取（会议在 `Source/Meetings/`，不假定 `Source/Transcripts/<id>`）。产物为 `Generated/<recordingID>/polished-transcript.md` 与 `meeting-minutes.md`，仍在「智能体产物」中查看。实现与验收见[会议纪要两步流水线（App 内）](./features/meeting-minutes-pipeline.md)。
 
 ### 4.4 F04：思维导图树与节点来源
 
@@ -405,7 +407,7 @@ F01、F02、F06、F07、F08 的纯业务状态、格式、路径、幂等与迁�
 | 不可读失败任务以 completed / unreadableAudioSkipped 终结 | [CompletionReconciler.swift:114](../speech_note/speech_note/Features/Transcription/CompletionReconciler.swift#L114)，`completeUnreadableFailedJobs` | F01 |
 | 到期清理候选按 expires / pin 判断；恢复先清理后重排任务 | [RecordingIndex.swift:421](../speech_note/speech_note/Features/Recording/Persistence/RecordingIndex.swift#L421)，`purgeCandidates` / `importedPurgeCandidates`；[RecordingCoreModel.swift:2614](../speech_note/speech_note/Features/Recording/RecordingCoreModel.swift#L2614)，`runRecovery` | F08 |
 | 录音详情通过通知打开 Agent / 结果；有文字即可发起 | [RecordingDetailView.swift:112](../speech_note/speech_note/Features/Recording/RecordingDetailView.swift#L112)，`topBarTrailingMenu` | F03 |
-| 模型检查、Source 刷新、预填提示；提示已有状态核对和仅用已有文字规则 | [VoiceContextRootView.swift:67](../Integration/App/VoiceContextRootView.swift#L67)，`VoiceContext.openAgent`；同文件:82 / :91 | F02 / F03 / F05 |
+| 模型检查后直接发起两步纪要；来源按录音库发布路径，不再走预填草稿 | [VoiceContextRootView.swift](../Integration/App/VoiceContextRootView.swift)，`VoiceContext.generateMinutes`；[MeetingMinutesPipeline.swift](../Integration/App/MeetingMinutesPipeline.swift)，`publishTranscript` | F02 / F03 |
 | 新会话传入 prompt，draft 仅预填 inputText | [ContentView.swift:3565](../Vendor/Phone/src/ios/Views/ContentView.swift#L3565)，`handleNewChatRequest`；[AIChatView.swift:27](../Vendor/Phone/src/ios/Views/Chat/AIChatView.swift#L27)，`CachedViewModel.init` | F03 |
 | Source 复制多个文字根目录，排除 generated，单文件原子更新；按上次文件清单移除消失快照 | [MeetingWorkspaceBridge.swift:75](../Integration/App/MeetingWorkspaceBridge.swift#L75)，`publish`；同文件:24 / :82 / :107 | F02 / F08 |
 | Generated 按录音 ID 枚举所有普通文件并 QuickLook，已有 symlink / 边界检查 | [RecordingAgentResults.swift:34](../Integration/App/RecordingAgentResults.swift#L34)，`load` | F02 / F03 / F04 |

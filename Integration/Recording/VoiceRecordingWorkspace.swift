@@ -3,6 +3,8 @@ import Combine
 
 @MainActor
 public final class VoiceRecordingWorkspace: ObservableObject {
+    public static let shared = VoiceRecordingWorkspace()
+
     private let model: RecordingCoreModel
     public let startupError: String?
     private var prepared = false
@@ -73,6 +75,13 @@ public final class VoiceRecordingWorkspace: ObservableObject {
         case .background: model.scenePhaseChanged(to: .background)
         @unknown default: break
         }
+    }
+
+    /// Publishes the recording's transcript into the public document tree and
+    /// returns the relative paths that were written. Nil means there is no
+    /// usable transcript text, matching the detail screen's empty state.
+    public func publishTranscript(recordingID: UUID) async throws -> PublishedTranscriptPaths? {
+        try await model.publishTranscriptForAgent(recordingID: recordingID)
     }
 
     public func prepare() async {

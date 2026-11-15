@@ -91,7 +91,7 @@ struct MinisApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @AppStorage("appearanceMode") private var appearanceMode: Int = 0
     @AppStorage("appLanguage") private var appLanguage: String = ""
-    @StateObject private var recordings = VoiceRecordingWorkspace()
+    @StateObject private var recordings = VoiceRecordingWorkspace.shared
     @StateObject private var shareCoordinator = ShareCoordinator.shared
     @ObservedObject private var configConfirmGate = ConfigConfirmationGate.shared
     /// [review S14] Drives the root-level restore sheet for a `.minisbak`

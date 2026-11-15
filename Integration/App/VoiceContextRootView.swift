@@ -15,7 +15,7 @@ struct VoiceContextRootView: View {
     @State private var stopRecording = false
     @State private var workspaceError: String?
     @State private var results: RecordingResultsRequest?
-    @State private var modelSetupNeeded = false
+    @State private var minutesModelSetupNeeded = false
     @State private var modelSettings = false
     @State private var transcriptionModelDownload = false
     @StateObject private var browserPool = BrowserTabPool()
@@ -239,28 +239,20 @@ struct VoiceContextRootView: View {
                     }
             }
         }
-        .confirmationDialog("尚无可用聊天模型", isPresented: $modelSetupNeeded, titleVisibility: .visible) {
+        .confirmationDialog("尚无可用聊天模型", isPresented: $minutesModelSetupNeeded, titleVisibility: .visible) {
             Button("配置模型与服务") { modelSettings = true }
             Button("取消", role: .cancel) {}
-        } message: { Text("请先配置模型服务并选择聊天模型，然后重新整理文稿。录音与回听仍可使用。") }
-        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("VoiceContext.openAgent"))) { note in
-            guard let id = note.userInfo?["recordingID"] as? String, UUID(uuidString: id) != nil else { return }
-            let providers = ProviderConfigStore.shared
-            guard let groupID = providers.defaultPrimaryGroupId,
-                  let group = providers.group(for: groupID),
-                  ModelGroupRouter.resolve(group: group, sessionId: id, store: providers) != nil
-            else { modelSetupNeeded = true; return }
-            Task {
-                if let error = await MeetingWorkspaceBridge.shared.refresh() {
-                    workspaceError = error
-                    return
-                }
-                selection = .chat
-                await Task.yield()
-                NotificationCenter.default.post(name: .newChatRequested, object: nil, userInfo: [
-                    "voiceContextPrompt": "请基于录音 \(id) 帮我整理重点和下一步。先读取 /var/minis/shared/VoiceContext/README.md，再查找 Source/Transcripts/\(id).json；核对文稿 state，缺失或处理中时据实说明，仅基于已有文字整理。结果保存到 /var/minis/shared/VoiceContext/Generated/\(id)/ 并标注来源 recordingID、revision 和时间位置。先给行动建议，只有我明确确认具体事项后才使用 yima_items 创建 Yima 本地待办，并关联对应 meeting_id；先查询已有会议，创建用稳定 request_id，重试复用同一请求。未明确时间不要猜日期。成功后报告本地 ID、列表、到期时间并提供打开链接。未接入系统，不宣称系统已创建；到期日期不代表定时通知。"
-                ])
+        } message: { Text("请先配置模型服务并选择聊天模型，然后生成会议纪要。录音与回听仍可使用。") }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("VoiceContext.generateMinutes"))) { note in
+            guard let id = note.userInfo?["recordingID"] as? String, let uuid = UUID(uuidString: id) else { return }
+            guard AIChatViewModel.resolveLatestProviderTextEntry(store: ProviderConfigStore.shared) != nil else {
+                minutesModelSetupNeeded = true
+                return
             }
+            // The artifact sheet is the single place the run shows up: it
+            // lists the polished transcript and the minutes as they land.
+            results = RecordingResultsRequest(id: uuid.uuidString)
+            MeetingMinutesPipeline.shared.start(recordingID: uuid)
         }
         .task {
             MeetingAssistantController.shared.install()

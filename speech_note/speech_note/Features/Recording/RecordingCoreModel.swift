@@ -10,6 +10,13 @@ import UniformTypeIdentifiers
 /// validation screen needs: state, chunk/gap snapshots, recovery results,
 /// integrity diagnostics, and the shareable report.
 
+/// Where a published transcript actually landed inside `Documents/VoiceContext`.
+/// Relative to that root; the agent snapshot copies the same relative path.
+public nonisolated struct PublishedTranscriptPaths: Equatable, Sendable {
+    public let jsonRelativePath: String
+    public let markdownRelativePath: String
+}
+
 nonisolated struct PublicExportPackage: Equatable, Sendable {
     let title: String
     let isMeeting: Bool
@@ -1766,6 +1773,24 @@ final class RecordingCoreModel {
     /// truthful for pending/failed processing and is not an empty transcript.
     func transcript(recordingID: UUID) async throws -> TranscriptDocumentV1? {
         try await transcriptStore.document(recordingID: recordingID)
+    }
+
+    /// Publishes the same document the detail screen is showing, then returns
+    /// the public paths the snapshot actually contains. Meeting recordings
+    /// land under `Meetings/`, not the canonical `Transcripts/` name, so a
+    /// caller that only checks one path will miss a transcript the user can
+    /// already read. Empty or missing text returns nil and publishes nothing.
+    func publishTranscriptForAgent(recordingID: UUID) async throws -> PublishedTranscriptPaths? {
+        guard let document = try await transcriptStore.document(recordingID: recordingID) else { return nil }
+        let hasText = document.segments.contains {
+            !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        guard hasText else { return nil }
+        let published = try await publishPublicDocuments(for: document)
+        return PublishedTranscriptPaths(
+            jsonRelativePath: published.jsonRelativePath,
+            markdownRelativePath: published.markdownRelativePath
+        )
     }
 
     /// Offline full-text search over titles + transcript plain text (FR-ADD-SRCH-*).

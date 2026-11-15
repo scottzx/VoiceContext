@@ -120,11 +120,11 @@ struct RecordingDetailScreen: View {
             #if VOICE_AGENT_FUSION
             Button {
                 NotificationCenter.default.post(
-                    name: Notification.Name("VoiceContext.openAgent"), object: nil,
+                    name: Notification.Name("VoiceContext.generateMinutes"), object: nil,
                     userInfo: ["recordingID": recordingID.uuidString]
                 )
             } label: {
-                Label("交给智能体", systemImage: "bubble.left.and.bubble.right")
+                Label("生成会议纪要", systemImage: "doc.text.magnifyingglass")
             }
             .disabled(transcript == nil || transcript?.segments.isEmpty == true)
             if transcript == nil || transcript?.segments.isEmpty == true {

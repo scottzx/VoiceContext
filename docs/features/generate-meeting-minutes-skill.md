@@ -2,6 +2,8 @@
 
 任务归口：PM `#8` / `#32` / `#33`。应用不内置 LLM 总结；Mac 上的 Codex 读取公开 `VoiceContext` 文档，按用户模板生成会议纪要。
 
+> 2026-11-15 起，App 内另有一步到位的两段式流程：按逐字稿先精修再出纪要，两步跑在只读写文本的最简运行时。见[会议纪要两步流水线（App 内）](./meeting-minutes-pipeline.md)。本文的公开 Skill 与模板仍是同一套产物契约（`Generated/<recordingID>/`、来源 `recording_id` 与 `revision`、疑似说话人不升级）。
+
 ## 公开布局
 
 本地优先（无 iCloud 也能用）：

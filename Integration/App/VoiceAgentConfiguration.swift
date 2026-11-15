@@ -13,6 +13,20 @@ enum VoiceAgentConfiguration {
         }
         AsyncTaskNoticeManager.shared.historyOnlyTaskTypes.insert("story_playback")
         AgentRuntimePolicies.hostTools = [YimaItemsAgentTool.definition, YimaPlacesAgentTool.definition, AppNavigationTool.definition, AppPresentationTool.definition]
+        // The minutes run is a document task: read, create and edit text files,
+        // nothing else. `shell_execute` and `browser_use` stay out of the tool
+        // set, so the two steps cannot reach the network — the guarantee is the
+        // registered policy, not a line of prompt. The shell runtime itself is
+        // still needed: the file tools live in the device sandbox.
+        AgentRuntimePolicies.register(source: MeetingMinutesRuntime.source, policy: .init(
+            toolPolicyOverride: .standalone,
+            allowedTools: MeetingMinutesRuntime.allowedTools,
+            blockedTools: MeetingMinutesRuntime.blockedTools,
+            noticeAllowedTools: [],
+            allowsLiteMode: false, allowsAutomaticSpeech: false,
+            headless: true, requiresIdle: true,
+            prompt: { _, memoryEnabled, _ in MeetingMinutesPrompt.systemPrompt(memoryEnabled: memoryEnabled) }
+        ))
         AgentRuntimePolicies.primaryAgentID = XiaolanAgent.id
         AgentRuntimePolicies.mainSessionSources[XiaolanAgent.id] = "xiaolan_voice"
         let shared: Set<String> = ["answer_user", "apple_native", "yima_items", "memory_get", "memory_write"]

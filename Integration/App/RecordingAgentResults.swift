@@ -4,9 +4,16 @@ import QuickLook
 struct RecordingAgentResults: View {
     let recordingID: String
     @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var minutes = MeetingMinutesPipeline.shared
     @State private var files: [URL] = []
     @State private var error: String?
     @State private var preview: GeneratedFile?
+
+    /// The live state of a minutes run for this recording, if one is going on.
+    private var minutesPhase: MeetingMinutesPipeline.Phase? {
+        guard let run = minutes.run, run.recordingID == recordingID else { return nil }
+        return run.phase
+    }
 
     var body: some View {
         NavigationStack {
@@ -14,16 +21,21 @@ struct RecordingAgentResults: View {
                 if let error {
                     ContentUnavailableView("无法读取产物", systemImage: "exclamationmark.triangle", description: Text(error))
                 } else if files.isEmpty {
-                    ContentUnavailableView("暂无智能体产物", systemImage: "doc.text", description: Text("将这份录音交给智能体整理后，可在这里查看它保存的结果。"))
+                    emptyState
                 } else {
-                    List(files, id: \.self) { file in
-                        Button { preview = GeneratedFile(url: file) } label: {
-                            Label(file.lastPathComponent, systemImage: "doc.text")
-                                .font(YimaDesign.Typography.itemTitle)
-                                .foregroundStyle(YimaDesign.Color.ink)
-                                .frame(maxWidth: .infinity, minHeight: YimaDesign.Layout.rowMinHeight, alignment: .leading)
+                    List {
+                        if let phase = minutesPhase {
+                            statusRow(phase)
                         }
-                        .listRowInsets(EdgeInsets(top: 0, leading: YimaDesign.Layout.listInset, bottom: 0, trailing: YimaDesign.Layout.listInset))
+                        ForEach(files, id: \.self) { file in
+                            Button { preview = GeneratedFile(url: file) } label: {
+                                Label(file.lastPathComponent, systemImage: "doc.text")
+                                    .font(YimaDesign.Typography.itemTitle)
+                                    .foregroundStyle(YimaDesign.Color.ink)
+                                    .frame(maxWidth: .infinity, minHeight: YimaDesign.Layout.rowMinHeight, alignment: .leading)
+                            }
+                            .listRowInsets(EdgeInsets(top: 0, leading: YimaDesign.Layout.listInset, bottom: 0, trailing: YimaDesign.Layout.listInset))
+                        }
                     }
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
@@ -37,7 +49,36 @@ struct RecordingAgentResults: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
             .sheet(item: $preview) { item in GeneratedFilePreview(url: item.url) }
             .task { await load() }
+            .onChange(of: minutes.run?.phase) { _, _ in Task { await load() } }
         }
+    }
+
+    @ViewBuilder
+    private var emptyState: some View {
+        if let phase = minutesPhase {
+            VStack(spacing: YimaDesign.Space.md) {
+                if phase.isRunning { ProgressView() }
+                Text(phase.message)
+                    .font(YimaDesign.Typography.metadata)
+                    .foregroundStyle(YimaDesign.Color.ink)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(YimaDesign.Layout.pageInset)
+        } else {
+            ContentUnavailableView("暂无智能体产物", systemImage: "doc.text", description: Text("生成会议纪要后，可在这里查看精修逐字稿和会议纪要。"))
+        }
+    }
+
+    private func statusRow(_ phase: MeetingMinutesPipeline.Phase) -> some View {
+        HStack(spacing: YimaDesign.Space.sm) {
+            if phase.isRunning { ProgressView().controlSize(.small) }
+            Text(phase.message)
+                .font(YimaDesign.Typography.metadata)
+                .foregroundStyle(YimaDesign.Color.ink)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .listRowInsets(EdgeInsets(top: 0, leading: YimaDesign.Layout.listInset, bottom: 0, trailing: YimaDesign.Layout.listInset))
     }
 
     private func load() async {
