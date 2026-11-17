@@ -161,7 +161,31 @@ enum DSHClientError: LocalizedError {
         case .unsupportedVersion: return NSLocalizedString("此远程服务的协议版本暂不受支持。", comment: "DSH remote chat")
         case .historyGap: return NSLocalizedString("远程会话更新不完整，正在重新读取。", comment: "DSH remote chat")
         case .staleInteraction: return NSLocalizedString("此请求已失效，请等待重新连接后的最新请求。", comment: "DSH remote chat")
-        case .remote(let code, let message): return "\(message)（\(code)）"
+        case .remote(let code, let message):
+            switch code.lowercased() {
+            case "rate_limited":
+                return NSLocalizedString("请求太密，电脑暂时拒绝了。请等大约一分钟再试。", comment: "DSH remote chat")
+            case "unauthorized", "auth_required", "token_expired":
+                return NSLocalizedString("远程服务登录已失效，请更新连接凭据。", comment: "DSH remote chat")
+            default:
+                return "\(message)（\(code)）"
+            }
+        }
+    }
+
+    /// True when retrying cannot succeed without a new credential or address.
+    ///
+    /// Every other failure is worth keeping the connection for: a dropped
+    /// socket or a busy Host must not force another token exchange.
+    var poisonsCredential: Bool {
+        switch self {
+        case .unauthorized, .invalidAddress:
+            return true
+        case .remote(let code, _):
+            return ["unauthorized", "auth_required", "auth_invalid", "token_expired",
+                    "account_auth_required", "device_revoked"].contains(code.lowercased())
+        default:
+            return false
         }
     }
 }

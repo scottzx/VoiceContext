@@ -14,6 +14,10 @@ xcrun swiftc -D DSH_OFFLINE_TESTS -swift-version 5 -default-isolation MainActor 
 
 xcrun swiftc -swift-version 5 -default-isolation MainActor -parse-as-library \
     Vendor/Phone/src/ios/Agent/RemoteDSH/DSHServiceStore.swift \
+    Vendor/Phone/src/ios/Agent/RemoteDSH/DSHCatalogClients.swift \
+    Vendor/Phone/src/ios/Agent/RemoteDSH/DSHClient.swift \
+    Vendor/Phone/src/ios/Agent/RemoteDSH/DSHChatReducer.swift \
+    Vendor/Phone/src/ios/Agent/RemoteDSH/DSHModels.swift \
     tools/integration/test_dsh_service_store.swift -o "$DSH_CHECK_DIR/store"
 "$DSH_CHECK_DIR/store"
 

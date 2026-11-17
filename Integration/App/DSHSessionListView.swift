@@ -11,11 +11,17 @@ private final class DSHSessionListModel: ObservableObject {
     private let service: DSHService
     private var generation = UUID()
     private var activeQuery = ""
+    /// The catalog does not change between two pulls a second apart.
+    private var lastLoadedAt: Date?
+    private static let reloadInterval: TimeInterval = 20
 
     init(service: DSHService) { self.service = service }
 
     func refresh() async {
         guard !isLoading else { return }
+        if let loaded = lastLoadedAt, Date().timeIntervalSince(loaded) < Self.reloadInterval, !sessions.isEmpty {
+            return
+        }
         let run = generation
         isLoading = true
         defer { if generation == run { isLoading = false } }
@@ -24,7 +30,12 @@ private final class DSHSessionListModel: ObservableObject {
                 guard DSHServiceStore.shared.services.contains(where: { $0.id == service.id && $0.url == service.url }) else {
                     throw DSHServiceError.missingService
                 }
-                let connection = DSHClient(baseURL: service.url, token: DSHServiceStore.shared.token(for: service.id, matching: service.url) ?? "")
+                let token = DSHServiceStore.shared.token(for: service.id, matching: service.url) ?? ""
+                // One client per origin and token. Rebuilding it repeated the
+                // token exchange, which is what made the list feel unstable.
+                let connection = DSHCatalogClients.client(origin: service.url.absoluteString, token: token) {
+                    DSHClient(baseURL: service.url, token: token)
+                }
                 client = connection
                 try await connection.connect()
                 guard generation == run, !Task.isCancelled else { connection.disconnect(); return }
@@ -33,13 +44,18 @@ private final class DSHSessionListModel: ObservableObject {
             let result = try await client.listSessions()
             guard generation == run, !Task.isCancelled else { return }
             sessions = result.sorted { $0.updatedAt > $1.updatedAt }
+            lastLoadedAt = Date()
             error = nil
             if !activeQuery.isEmpty { await search(activeQuery) }
         } catch {
             guard generation == run, !Task.isCancelled else { return }
             self.error = error.localizedDescription
-            client?.disconnect()
-            client = nil
+            // A failed pull must not throw away a working connection. Only a
+            // credential that no longer works forces a new one.
+            if let failure = error as? DSHClientError, failure.poisonsCredential {
+                client?.disconnect()
+                client = nil
+            }
         }
     }
 
@@ -63,7 +79,7 @@ private final class DSHSessionListModel: ObservableObject {
 
     func disconnect() {
         generation = UUID()
-        client?.disconnect()
+        // The shared client outlives this screen, so it is not torn down here.
         client = nil
         isLoading = false
     }
@@ -163,8 +179,10 @@ struct DSHSessionListView: View {
         .task(id: isVisible && scenePhase == .active) {
             guard isVisible, scenePhase == .active else { model.disconnect(); return }
             await model.refresh()
+            // A catalog poll every eight seconds re-read the whole directory and
+            // kept the transport busy. A minute is enough for a remote list.
             while !Task.isCancelled {
-                do { try await Task.sleep(nanoseconds: 8_000_000_000) } catch { break }
+                do { try await Task.sleep(nanoseconds: 60_000_000_000) } catch { break }
                 guard !Task.isCancelled else { break }
                 await model.refresh()
             }

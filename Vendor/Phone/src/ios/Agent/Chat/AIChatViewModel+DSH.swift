@@ -20,6 +20,8 @@ extension AIChatViewModel {
             guard let token = DSHServiceStore.shared.token(for: service.id, matching: service.url) else {
                 throw DSHClientError.unauthorized
             }
+            // A conversation owns its socket, and a socket retires the Peer that
+            // named it. It therefore keeps its own client and its own cookie.
             let client = DSHClient(baseURL: service.url, token: token)
             try await client.connect()
             guard generation == dshGeneration, !Task.isCancelled else { client.disconnect(); return }

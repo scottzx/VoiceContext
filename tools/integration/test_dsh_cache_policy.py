@@ -25,9 +25,11 @@ let logger = Logger()
     func cancel() { cancelCount += 1 }
 }
 @MainActor final class ViewModelCache {
+    enum PoolKind: String { case normal, child }
     private var cache: [String: AIChatViewModel] = [:]
     private var dshDraftAliases: [String: String] = [:]
     private var lruOrder: [String] = []
+    private var poolKinds: [String: PoolKind] = [:]
     func touch(_ id: String) { lruOrder.removeAll { $0 == id }; lruOrder.append(id) }
     func evictIfOverCap() {}
     func seed(_ id: String, _ vm: AIChatViewModel) { cache[id] = vm }
