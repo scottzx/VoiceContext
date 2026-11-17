@@ -151,6 +151,7 @@ struct DSHChatSnapshot {
 
 enum DSHClientError: LocalizedError {
     case invalidAddress, unauthorized, invalidResponse, unsupportedVersion, historyGap, staleInteraction
+    case notADSHWebService
     case remote(String, String)
 
     var errorDescription: String? {
@@ -161,6 +162,8 @@ enum DSHClientError: LocalizedError {
         case .unsupportedVersion: return NSLocalizedString("此远程服务的协议版本暂不受支持。", comment: "DSH remote chat")
         case .historyGap: return NSLocalizedString("远程会话更新不完整，正在重新读取。", comment: "DSH remote chat")
         case .staleInteraction: return NSLocalizedString("此请求已失效，请等待重新连接后的最新请求。", comment: "DSH remote chat")
+        case .notADSHWebService:
+            return NSLocalizedString("这个地址上没有 DSH Web 服务。请确认电脑上运行的是 dsh web，并使用它打印的地址和端口。", comment: "DSH remote chat")
         case .remote(let code, let message):
             switch code.lowercased() {
             case "rate_limited":

@@ -245,7 +245,18 @@ final class DSHClient {
         guard let url = components?.url else { throw DSHClientError.invalidAddress }
         let (_, response) = try await session.data(for: URLRequest(url: url))
         guard let response = response as? HTTPURLResponse else { throw DSHClientError.invalidResponse }
-        guard response.statusCode == 302 else { throw DSHClientError.unauthorized }
+        guard response.statusCode == 302 else {
+            // Only a rejected credential means the token is stale. A 404 is an
+            // address that is not DSH Web at all, and 5xx is a broken Host;
+            // reporting either as "login expired" sends the user down the
+            // wrong path.
+            switch response.statusCode {
+            case 401, 403: throw DSHClientError.unauthorized
+            case 404: throw DSHClientError.notADSHWebService
+            default: throw DSHClientError.remote("http/\(response.statusCode)",
+                                                 NSLocalizedString("远程服务请求失败", comment: "DSH remote chat"))
+            }
+        }
         let headers = response.allHeaderFields.reduce(into: [String: String]()) { result, item in
             if let key = item.key as? String, let value = item.value as? String { result[key] = value }
         }
