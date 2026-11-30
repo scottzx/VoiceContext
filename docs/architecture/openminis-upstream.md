@@ -18,8 +18,8 @@
 | 首次导入仓库 | `https://github.com/scottzx/1agents_phone.git`，仅历史来源 |
 | 首次导入提交 | `02956e269857e32335b16b4d5e6af999ff14c6e1` |
 | 首次导入的 OpenMinis 基线 | `09fc199928de0f26685e766c34e6d541c7a69e5a` |
-| 当前 iOS 合入基线 | `4ef29002e88db1e20e462ec2ff46916e8a7dcb45`（v1.13；保留本地适配）|
-| 最新已拉取的上游 main | `1a71df0f381cefde80bf912b723de6f9831bc177`（v1.15 + Tailscale 修复；2026-10-27 拉取。2026-10-28 已做路径映射合并，基线未推进）|
+| 当前 iOS 合入基线 | `1a71df0f381cefde80bf912b723de6f9831bc177`（v1.15 非 iSH 部分 + Tailscale 修复；保留本地适配，iSH 按方案 A 跳过升级）|
+| 最新已拉取的上游 main | `1a71df0f381cefde80bf912b723de6f9831bc177`（v1.15 + Tailscale 修复；2026-10-27 拉取，2026-12-01 完成非 iSH 收尾与基线推进）|
 
 首次导入包含 fork 的 AgentKit、硬件桥、云端子 Agent 等定制，不能将首次导入 SHA 改写成 OpenMinis SHA，也不能直接用官方源码覆盖现有目录。上游基线来自导入提交与原 `upstream/main` 的共同祖先；它不表示已跟上当前最新上游。
 
@@ -40,8 +40,8 @@ git fetch --no-tags openminis main
 查看上游相对当前 iOS 合入基线的变化（首次导入与 v1.13 的对比保留在下方历史记录）：
 
 ```bash
-git log --oneline 4ef29002e88db1e20e462ec2ff46916e8a7dcb45..openminis/main
-git diff --stat 4ef29002e88db1e20e462ec2ff46916e8a7dcb45 openminis/main -- src/ios src/apple src/shared deps scripts
+git log --oneline 1a71df0f381cefde80bf912b723de6f9831bc177..openminis/main
+git diff --stat 1a71df0f381cefde80bf912b723de6f9831bc177 openminis/main -- src/ios src/apple src/shared deps scripts
 ```
 
 ## 合入更新
@@ -140,3 +140,7 @@ python3 tools/integration/verify_fusion.py --variant production
 - 没有做设备编译或真机验证。iSH 和 rclone 原生库没有重建。
 
 因此当前 iOS 合入基线仍是 `4ef29002e88db1e20e462ec2ff46916e8a7dcb45`，`SOURCE_SNAPSHOT.json` 不改。这次合并提交只表示路径映射后的源码树已经合上，不表示 v1.15 升级已经验证完成。
+
+## 2026-12-01 v1.15 非 iSH 收尾与基线推进
+
+在独立 worktree 分支 `feat/openminis-v1.15-non-ish` 完成 `1a71df0f381cefde80bf912b723de6f9831bc177`（v1.15 + Tailscale 修复）非 iSH 部分的完整性核对、`Rclone.xcframework`（iphoneos arm64 only）重建、双变体（development / production）未签名设备编译与产物审计及宿主回归测试。按产品架构决定（[remove-ish-runtime.md](./remove-ish-runtime.md) 方案 A），本次跳过 iSH / AOJIT / Alpine rootfs 升级与重建，`SOURCE_SNAPSHOT.json` 将 `upstreamBaseRevision` 推进至 `1a71df0f381cefde80bf912b723de6f9831bc177`，`ishRevision` 保持 `3f6384c70eefd1a370f121d3492a5f21f7767df9`。完整记录与验证边界见 [v1.15 非 iSH 融合记录](openminis-v1.15-integration.md)。
