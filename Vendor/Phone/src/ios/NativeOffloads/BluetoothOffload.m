@@ -9,7 +9,9 @@
 #import <Foundation/Foundation.h>
 #import <CoreBluetooth/CoreBluetooth.h>
 #import "NativeOffloadUtils.h"
+#if !DISABLE_ISH_RUNTIME
 #include "kernel/native_offload.h"
+#endif
 #include <unistd.h>
 #include <signal.h>
 #include <stdatomic.h>
@@ -1099,6 +1101,11 @@ static int bluetooth_handler(int argc, char **argv,
     return NOFF_EXIT_INVALID_ARGS;
 }
 
+int bluetooth_offload_execute_direct_io(int argc, char **argv, int stdin_fd, int stdout_fd, int stderr_fd) {
+    return bluetooth_handler(argc, argv, stdin_fd, stdout_fd, stderr_fd);
+}
+
+#if !DISABLE_ISH_RUNTIME
 void bluetooth_offload_register(void) {
     int err = native_offload_add_handler("apple-bluetooth", bluetooth_handler);
     if (err == 0) {
@@ -1108,3 +1115,4 @@ void bluetooth_offload_register(void) {
         NSLog(@"NativeOffloads: failed to register apple-bluetooth handler (err=%d)", err);
     }
 }
+#endif

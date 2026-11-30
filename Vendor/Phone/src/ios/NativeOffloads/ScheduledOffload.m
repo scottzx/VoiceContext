@@ -12,7 +12,9 @@
 
 #import <Foundation/Foundation.h>
 #import "NativeOffloadUtils.h"
+#if !DISABLE_ISH_RUNTIME
 #include "kernel/native_offload.h"
+#endif
 #include <unistd.h>
 
 #if __has_include("Minis-Swift.h")
@@ -129,8 +131,12 @@ static int cmd_create(int argc, char **argv, int stdout_fd, int stderr_fd, BOOL 
     put(args, @"tool_args",       arg(argc, argv, "--tool-args"));
     args[@"disabled"] = @(noff_has_flag(argc, argv, "--disabled"));
     // [T-offload-caller-session] The chat that ran this command, read on this
-    // guest thread (its task group's fs_context) — see BrowserUseOffload.m.
+    // thread (guest fs_context or direct thread-local session ID).
     args[@"caller_fs_context"] = @(noff_current_fs_context());
+    NSString *directSid = noff_current_session_id();
+    if (directSid.length > 0) {
+        args[@"caller_session_id"] = directSid;
+    }
 
     NSDictionary *data = [ScheduledOffloadBridge createWithArgs:args];
     if ([data[@"ok"] isKindOfClass:[NSNumber class]] && ![data[@"ok"] boolValue]) {
@@ -201,6 +207,11 @@ static int scheduled_handler(int argc, char **argv, int stdin_fd, int stdout_fd,
     return NOFF_EXIT_INVALID_ARGS;
 }
 
+int scheduled_offload_execute_direct_io(int argc, char **argv, int stdin_fd, int stdout_fd, int stderr_fd) {
+    return scheduled_handler(argc, argv, stdin_fd, stdout_fd, stderr_fd);
+}
+
+#if !DISABLE_ISH_RUNTIME
 void scheduled_offload_register(void) {
     int err = native_offload_add_handler("minis-scheduled", scheduled_handler);
     if (err == 0) {
@@ -210,3 +221,4 @@ void scheduled_offload_register(void) {
         NSLog(@"NativeOffloads: failed to register minis-scheduled handler (err=%d)", err);
     }
 }
+#endif

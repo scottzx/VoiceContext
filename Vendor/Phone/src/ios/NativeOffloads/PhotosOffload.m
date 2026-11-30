@@ -13,7 +13,9 @@
 #import <UIKit/UIKit.h>
 #import <CoreLocation/CoreLocation.h>
 #import "NativeOffloadUtils.h"
+#if !DISABLE_ISH_RUNTIME
 #include "kernel/native_offload.h"
+#endif
 #include <unistd.h>
 
 static NSString *const TOOL_NAME = @"apple-photos";
@@ -780,12 +782,12 @@ static NSString *resolve_input_file(NSString *path) {
     NSFileManager *fm = [NSFileManager defaultManager];
     BOOL isDir = NO;
 
-    if ([path hasPrefix:@"/"]) {
+    if ([path hasPrefix:@"/"] || [path hasPrefix:@"minis://"]) {
         // Try host-absolute first (covers iOS Files / Photos export paths).
-        if ([fm fileExistsAtPath:path isDirectory:&isDir] && !isDir) {
+        if ([path hasPrefix:@"/"] && [fm fileExistsAtPath:path isDirectory:&isDir] && !isDir) {
             return path;
         }
-        // Fall back to guest-absolute → fakefs data dir.
+        // Fall back to guest-absolute / minis:// → host path.
         NSString *mapped = noff_resolve_host_path(path);
         if (mapped && [fm fileExistsAtPath:mapped isDirectory:&isDir] && !isDir) {
             return mapped;
@@ -1376,6 +1378,11 @@ static int photos_handler(int argc, char **argv,
     return NOFF_EXIT_INVALID_ARGS;
 }
 
+int photos_offload_execute_direct_io(int argc, char **argv, int stdin_fd, int stdout_fd, int stderr_fd) {
+    return photos_handler(argc, argv, stdin_fd, stdout_fd, stderr_fd);
+}
+
+#if !DISABLE_ISH_RUNTIME
 void photos_offload_register(void) {
     int err = native_offload_add_handler("apple-photos", photos_handler);
     if (err == 0) {
@@ -1385,3 +1392,4 @@ void photos_offload_register(void) {
         NSLog(@"NativeOffloads: failed to register apple-photos handler (err=%d)", err);
     }
 }
+#endif

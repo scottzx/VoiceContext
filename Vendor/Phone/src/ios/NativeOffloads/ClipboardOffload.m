@@ -9,7 +9,9 @@
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 #import "NativeOffloadUtils.h"
+#if !DISABLE_ISH_RUNTIME
 #include "kernel/native_offload.h"
+#endif
 #include <unistd.h>
 
 static NSString *const TOOL_NAME = @"apple-clipboard";
@@ -310,6 +312,11 @@ static int clipboard_handler(int argc, char **argv,
     return NOFF_EXIT_INVALID_ARGS;
 }
 
+int clipboard_offload_execute_direct_io(int argc, char **argv, int stdin_fd, int stdout_fd, int stderr_fd) {
+    return clipboard_handler(argc, argv, stdin_fd, stdout_fd, stderr_fd);
+}
+
+#if !DISABLE_ISH_RUNTIME
 void clipboard_offload_register(void) {
     int err = native_offload_add_handler("apple-clipboard", clipboard_handler);
     if (err == 0) {
@@ -319,3 +326,4 @@ void clipboard_offload_register(void) {
         NSLog(@"NativeOffloads: failed to register apple-clipboard handler (err=%d)", err);
     }
 }
+#endif

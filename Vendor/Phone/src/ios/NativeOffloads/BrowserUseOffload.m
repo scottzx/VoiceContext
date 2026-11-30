@@ -12,7 +12,9 @@
 
 #import <Foundation/Foundation.h>
 #import "NativeOffloadUtils.h"
+#if !DISABLE_ISH_RUNTIME
 #include "kernel/native_offload.h"
+#endif
 #include <unistd.h>
 
 // Swift bridge — generated header
@@ -366,6 +368,11 @@ static int browser_use_handler(int argc, char **argv,
     }
 }
 
+int browser_use_offload_execute_direct_io(int argc, char **argv, int stdin_fd, int stdout_fd, int stderr_fd) {
+    return browser_use_handler(argc, argv, stdin_fd, stdout_fd, stderr_fd);
+}
+
+#if !DISABLE_ISH_RUNTIME
 void browser_use_offload_register(void) {
     int err = native_offload_add_handler("minis-browser-use", browser_use_handler);
     if (err == 0) {
@@ -375,3 +382,4 @@ void browser_use_offload_register(void) {
         NSLog(@"NativeOffloads: failed to register minis-browser-use handler (err=%d)", err);
     }
 }
+#endif

@@ -55,13 +55,23 @@ private let logger = AppLogger(category: "ScheduledOffload")
 
         // ── Target ───────────────────────────────────────────────────────
         // [T-offload-caller-session] The chat that RAN the command, from the
-        // calling task's fs_context. mountedSessionIdSnapshot is only the chat
-        // that started a shell command last; with several chats running at
-        // once a default (follow-up) job could be filed under — and fire into
-        // — another chat. Same root cause as the browser crosstalk fix
-        // (T-browser-pool-caller-session, 9d5f9f7e8).
-        let callerFsContext = (args["caller_fs_context"] as? NSNumber)?.uint64Value ?? 0
-        let caller = ISHExecutionCoordinator.callerSessionId(fsContext: callerFsContext)
+        // calling task's fs_context (or thread-local direct session ID when
+        // running in-process without iSH).
+        #if DISABLE_ISH_RUNTIME
+        let directSid = str("caller_session_id") ?? noff_current_session_id()
+        let caller: (sid: String?, source: String) = (
+            directSid,
+            (directSid?.isEmpty == false) ? "direct_session" : "none"
+        )
+        #else
+        let caller: (sid: String?, source: String)
+        if let directSid = str("caller_session_id") ?? noff_current_session_id(), !directSid.isEmpty {
+            caller = (directSid, "direct_session")
+        } else {
+            let callerFsContext = (args["caller_fs_context"] as? NSNumber)?.uint64Value ?? 0
+            caller = ISHExecutionCoordinator.callerSessionId(fsContext: callerFsContext)
+        }
+        #endif
         let callerSid = caller.sid
         logger.info("[ScheduledOffload] create caller=\(callerSid?.prefix(8) ?? "nil") via=\(caller.source)")
         // [T-scheduled-default-follow-up] Omitted --target means "this chat"

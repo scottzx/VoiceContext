@@ -211,7 +211,20 @@ import Foundation
         // every `dispatch_async(main_queue, ^{ ctx.lineCallback(line) })`
         // coming out of ISHShellExecutor. The fs_context lookup is a locked
         // dictionary read, so it keeps that property.
-        let caller = ISHExecutionCoordinator.callerSessionId(fsContext: fsContext)
+        #if DISABLE_ISH_RUNTIME
+        let directSid = noff_current_session_id()
+        let caller: (sid: String?, source: String) = (
+            directSid,
+            (directSid?.isEmpty == false) ? "direct_session" : "none"
+        )
+        #else
+        let caller: (sid: String?, source: String)
+        if let directSid = noff_current_session_id(), !directSid.isEmpty {
+            caller = (directSid, "direct_session")
+        } else {
+            caller = ISHExecutionCoordinator.callerSessionId(fsContext: fsContext)
+        }
+        #endif
         let sid = caller.sid ?? Self.unmountedSentinel
         logger.info("[BridgeTiming] enter action=\(input.action.rawValue) tab_id=\(input.tabId.map(String.init) ?? "nil") url=\(input.url?.prefix(80) ?? "nil") sid=\(sid.prefix(8)) via=\(caller.source)")
 

@@ -6,10 +6,12 @@
 //
 
 #import "NativeOffloadUtils.h"
+#if !DISABLE_ISH_RUNTIME
 #include "kernel/fs.h"
 #include "kernel/task.h"
 #include "fs/fd.h"
 #include "fs/path.h"
+#endif
 #include <unistd.h>
 #include <sys/select.h>
 
@@ -281,6 +283,9 @@ id _Nullable noff_dispatch_main_sync_timeout(NSTimeInterval timeoutSeconds,
 // ── Guest stub creation ──
 
 void noff_ensure_guest_stub(const char *guest_path) {
+#if DISABLE_ISH_RUNTIME
+    (void)guest_path;
+#else
     // Ensure parent directories exist (e.g. /usr/local/bin)
     char parent[256];
     strncpy(parent, guest_path, sizeof(parent) - 1);
@@ -301,9 +306,21 @@ void noff_ensure_guest_stub(const char *guest_path) {
     if (fd && !IS_ERR(fd)) {
         fd_close(fd);
     }
+#endif
 }
 
 // ── Path resolution ──
+
+static NSString *_Nullable noff_resolve_via_workspace_router(NSString *guestPath, NSString *_Nullable sessionId) {
+    Class bridgeClass = NSClassFromString(@"WorkspacePathRouterBridge");
+    SEL sel = NSSelectorFromString(@"resolveHostPath:sessionId:");
+    if (bridgeClass && [bridgeClass respondsToSelector:sel]) {
+        typedef NSString *_Nullable (*ResolveIMP)(id, SEL, NSString *, NSString *_Nullable);
+        ResolveIMP imp = (ResolveIMP)[bridgeClass methodForSelector:sel];
+        return imp(bridgeClass, sel, guestPath, sessionId);
+    }
+    return nil;
+}
 
 NSString *_Nullable noff_resolve_host_path(NSString *guestPath) {
     if (guestPath.length == 0) return nil;
@@ -327,6 +344,17 @@ NSString *_Nullable noff_resolve_host_path(NSString *guestPath) {
         return guestPath;
     }
 
+#if DISABLE_ISH_RUNTIME
+    return noff_resolve_via_workspace_router(guestPath, noff_current_session_id());
+#else
+    NSString *directSid = noff_current_session_id();
+    if (directSid.length > 0 || [guestPath hasPrefix:@"minis://"]) {
+        NSString *resolved = noff_resolve_via_workspace_router(guestPath, directSid);
+        if (resolved.length > 0) {
+            return resolved;
+        }
+    }
+
     // Documents/alpine-rootfs/data/ is the fakefs data root
     NSString *documents = NSSearchPathForDirectoriesInDomains(
         NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
@@ -338,6 +366,7 @@ NSString *_Nullable noff_resolve_host_path(NSString *guestPath) {
         relative = [relative substringFromIndex:1];
     }
     return [dataRoot stringByAppendingPathComponent:relative];
+#endif
 }
 
 // ── Read stdin ──
@@ -385,9 +414,29 @@ BOOL noff_try_objc(void (NS_NOESCAPE ^block)(void)) {
 
 // ── Calling session ──
 
+static NSString *const kNoffCurrentSessionIdKey = @"MinisNativeOffloadCurrentSessionId";
+
+void noff_set_current_session_id(NSString *_Nullable sessionId) {
+    NSMutableDictionary *threadDict = [NSThread currentThread].threadDictionary;
+    if (sessionId.length > 0) {
+        threadDict[kNoffCurrentSessionIdKey] = [sessionId copy];
+    } else {
+        [threadDict removeObjectForKey:kNoffCurrentSessionIdKey];
+    }
+}
+
+NSString *_Nullable noff_current_session_id(void) {
+    id value = [NSThread currentThread].threadDictionary[kNoffCurrentSessionIdKey];
+    return [value isKindOfClass:[NSString class]] ? (NSString *)value : nil;
+}
+
 uint64_t noff_current_fs_context(void) {
+#if DISABLE_ISH_RUNTIME
+    return 0;
+#else
     // `current` is iSH's thread-local task: on the handler's guest thread it is
     // the task that exec'd the offloaded binary.
     if (current == NULL || current->group == NULL) return 0;
     return current->group->fs_context;
+#endif
 }

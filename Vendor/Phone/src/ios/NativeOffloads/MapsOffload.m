@@ -12,7 +12,9 @@
 #import <UIKit/UIKit.h>
 #import "NativeOffloadUtils.h"
 #import "CoordinateUtils.h"
+#if !DISABLE_ISH_RUNTIME
 #include "kernel/native_offload.h"
+#endif
 #include <unistd.h>
 
 static NSString *const TOOL_NAME = @"apple-maps";
@@ -451,6 +453,7 @@ int maps_offload_execute_direct(int argc, char **argv, int stdout_fd, int stderr
     return maps_handler(argc, argv, -1, stdout_fd, stderr_fd);
 }
 
+#if !DISABLE_ISH_RUNTIME
 void maps_offload_register(void) {
     int err = native_offload_add_handler("apple-maps", maps_handler);
     if (err == 0) {
@@ -460,3 +463,4 @@ void maps_offload_register(void) {
         NSLog(@"NativeOffloads: failed to register apple-maps handler (err=%d)", err);
     }
 }
+#endif

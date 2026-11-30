@@ -9,7 +9,9 @@
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 #import "NativeOffloadUtils.h"
+#if !DISABLE_ISH_RUNTIME
 #include "kernel/native_offload.h"
+#endif
 #include <unistd.h>
 
 static NSString *const TOOL_NAME = @"apple-open";
@@ -119,6 +121,11 @@ static int open_handler(int argc, char **argv,
     return NOFF_EXIT_SUCCESS;
 }
 
+int open_offload_execute_direct_io(int argc, char **argv, int stdin_fd, int stdout_fd, int stderr_fd) {
+    return open_handler(argc, argv, stdin_fd, stdout_fd, stderr_fd);
+}
+
+#if !DISABLE_ISH_RUNTIME
 void open_offload_register(void) {
     int err = native_offload_add_handler("apple-open", open_handler);
     if (err == 0) {
@@ -128,3 +135,4 @@ void open_offload_register(void) {
         NSLog(@"NativeOffloads: failed to register apple-open handler (err=%d)", err);
     }
 }
+#endif

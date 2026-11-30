@@ -25,7 +25,9 @@
 #elif __has_include("MinisApp-Swift.h")
 #import "MinisApp-Swift.h"
 #endif
+#if !DISABLE_ISH_RUNTIME
 #include "kernel/native_offload.h"
+#endif
 #include <unistd.h>
 #include <stdatomic.h>
 #include <stdbool.h>
@@ -514,11 +516,13 @@ static int debug_handler(int argc, char **argv,
 // behaviour under test.
 static atomic_bool g_hangtest_abort = ATOMIC_VAR_INIT(false);
 
+#if !DISABLE_ISH_RUNTIME
 static bool hangtest_abort_requested(int sig) {
     atomic_store_explicit(&g_hangtest_abort, true, memory_order_release);
     NSLog(@"[HangTest] abort requested by signal %d", sig);
     return true;
 }
+#endif
 
 static int hangtest_handler(int argc, char **argv,
                             int stdin_fd, int stdout_fd, int stderr_fd) {
@@ -544,6 +548,17 @@ static int hangtest_handler(int argc, char **argv,
 }
 #endif
 
+int debug_offload_execute_direct_io(int argc, char **argv, int stdin_fd, int stdout_fd, int stderr_fd) {
+    return debug_handler(argc, argv, stdin_fd, stdout_fd, stderr_fd);
+}
+
+#if DEBUG
+int hangtest_offload_execute_direct_io(int argc, char **argv, int stdin_fd, int stdout_fd, int stderr_fd) {
+    return hangtest_handler(argc, argv, stdin_fd, stdout_fd, stderr_fd);
+}
+#endif
+
+#if !DISABLE_ISH_RUNTIME
 void debug_offload_register(void) {
     int err = native_offload_add_handler("minis-debug", debug_handler);
     if (err == 0) {
@@ -561,3 +576,4 @@ void debug_offload_register(void) {
     }
 #endif
 }
+#endif

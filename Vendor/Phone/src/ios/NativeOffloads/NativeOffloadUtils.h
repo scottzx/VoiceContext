@@ -151,10 +151,21 @@ BOOL noff_try_objc(void (NS_NOESCAPE ^_Nonnull block)(void));
 /// this handler (`current->group->fs_context`): the per-session token
 /// ISHExecutionCoordinator stamps on every command's task group
 /// (MinisFsRouter.context(for:)). 0 when there is none (interactive terminal,
-/// kernel-internal tasks). Identifies the chat that ISSUED the command, which
-/// the process-wide `mountedSessionIdSnapshot` does not once shells from
-/// several chats run concurrently. MUST be called on the handler's own guest
-/// thread, before any hop to another queue.
+/// kernel-internal tasks, or when iSH runtime is disabled). Identifies the chat
+/// that ISSUED the command, which the process-wide `mountedSessionIdSnapshot`
+/// does not once shells from several chats run concurrently. MUST be called on
+/// the handler's own thread, before any hop to another queue.
 uint64_t noff_current_fs_context(void);
+
+// ── Direct-execution calling session context ──
+
+/// Bind the calling chat session ID to the current thread for in-process
+/// direct offload execution (used when bypassing or disabling iSH).
+/// Pass nil or an empty string to clear the binding.
+void noff_set_current_session_id(NSString *_Nullable sessionId);
+
+/// Return the calling chat session ID bound to the current thread via
+/// `noff_set_current_session_id`, or nil if none is set.
+NSString *_Nullable noff_current_session_id(void);
 
 #endif /* NativeOffloadUtils_h */

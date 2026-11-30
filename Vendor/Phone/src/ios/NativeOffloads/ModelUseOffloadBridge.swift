@@ -257,7 +257,20 @@ private let logger = AppLogger(category: "ModelUseOffload")
         // images landed in another chat's attachments and the returned
         // minis:// link pointed at a file the caller does not have. Same root
         // cause as the browser crosstalk fix (T-browser-pool-caller-session).
-        let caller = ISHExecutionCoordinator.callerSessionId(fsContext: fsContext)
+        #if DISABLE_ISH_RUNTIME
+        let directSid = noff_current_session_id()
+        let caller: (sid: String?, source: String) = (
+            directSid,
+            (directSid?.isEmpty == false) ? "direct_session" : "none"
+        )
+        #else
+        let caller: (sid: String?, source: String)
+        if let directSid = noff_current_session_id(), !directSid.isEmpty {
+            caller = (directSid, "direct_session")
+        } else {
+            caller = ISHExecutionCoordinator.callerSessionId(fsContext: fsContext)
+        }
+        #endif
         logger.info("[ModelUse] run caller=\(caller.sid?.prefix(8) ?? "nil") via=\(caller.source)")
         Task {
             do {
@@ -836,8 +849,13 @@ private let logger = AppLogger(category: "ModelUseOffload")
             if !callerSid.isEmpty {
                 attachDir = AIChatViewModel.minisAttachmentsPersistentDir(for: callerSid).path
             } else {
+                #if DISABLE_ISH_RUNTIME
+                attachDir = AIChatViewModel.minisSharedPersistentDir
+                    .appendingPathComponent("attachments", isDirectory: true).path
+                #else
                 attachDir = RootfsManager.shared.dataPath
                     .appendingPathComponent("var/minis/attachments").path
+                #endif
             }
             let modelSlug = entry.model.id.replacingOccurrences(of: "/", with: "_")
             let sessionShort = callerSid
@@ -1654,8 +1672,13 @@ private let logger = AppLogger(category: "ModelUseOffload")
         if !callerSid2.isEmpty {
             attachDir = AIChatViewModel.minisAttachmentsPersistentDir(for: callerSid2).path
         } else {
+            #if DISABLE_ISH_RUNTIME
+            attachDir = AIChatViewModel.minisSharedPersistentDir
+                .appendingPathComponent("attachments", isDirectory: true).path
+            #else
             attachDir = RootfsManager.shared.dataPath
                 .appendingPathComponent("var/minis/attachments").path
+            #endif
         }
         let modelSlug = entry.model.id.replacingOccurrences(of: "/", with: "_")
         let sessionShort = callerSid2
@@ -1848,10 +1871,19 @@ private let logger = AppLogger(category: "ModelUseOffload")
         throw ModelUseError.invalidInput("Unsupported image_url '\(url)'. Use a data: URL, file:///host/path, /var/minis/<scope>/<path>, or minis://<scope>/<path>.")
     }
 
-    /// Read a file given a Linux-side path. Tries the iSH rootfs data
-    /// directory first (where bind-mounted /var/minis/* and /tmp/* land
-    /// for direct host access), then the literal host path.
+    /// Read a file given a Linux-side path. Tries WorkspacePathRouter under
+    /// DISABLE_ISH_RUNTIME, or the iSH rootfs data directory first then literal
+    /// host path when iSH is enabled.
     private static func readImageFile(linuxPath: String) -> Data? {
+        #if DISABLE_ISH_RUNTIME
+        if let hostPath = WorkspacePathRouter.shared.resolveForNativeOffload(
+            guestPath: linuxPath,
+            sessionId: noff_current_session_id()
+        ), let data = FileManager.default.contents(atPath: hostPath) {
+            return data
+        }
+        return nil
+        #else
         let hostPath = RootfsManager.shared.dataPath.appendingPathComponent(linuxPath).path
         if let data = FileManager.default.contents(atPath: hostPath) {
             return data
@@ -1860,6 +1892,7 @@ private let logger = AppLogger(category: "ModelUseOffload")
             return data
         }
         return nil
+        #endif
     }
 
     /// Infer image MIME from a path/URL's extension. Defaults to PNG
@@ -1880,9 +1913,18 @@ private let logger = AppLogger(category: "ModelUseOffload")
 
     // MARK: - Output
 
-    /// Convert a host filesystem path back to the Linux (shell) path.
+    /// Convert a host filesystem path back to the logical `/var/minis/...` path.
     /// e.g. "/private/var/mobile/.../Documents/alpine-rootfs/data/var/minis/foo" → "/var/minis/foo"
     private static func toLinuxPath(_ hostPath: String) -> String {
+        #if DISABLE_ISH_RUNTIME
+        if let logical = WorkspacePathRouter.shared.logicalPath(
+            forHostURL: URL(fileURLWithPath: hostPath),
+            sessionId: nil
+        ) {
+            return logical
+        }
+        return hostPath
+        #else
         let dataPrefix = RootfsManager.shared.dataPath.path
         // Try with and without /private prefix (iOS symlink)
         for prefix in [dataPrefix, "/private" + dataPrefix] {
@@ -1900,6 +1942,7 @@ private let logger = AppLogger(category: "ModelUseOffload")
             }
         }
         return hostPath
+        #endif
     }
 
     /// [T-model-use-media-path-mismatch] Derive the guest (`/var/minis/...`)

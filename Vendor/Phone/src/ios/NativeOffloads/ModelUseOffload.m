@@ -8,7 +8,9 @@
 
 #import <Foundation/Foundation.h>
 #import "NativeOffloadUtils.h"
+#if !DISABLE_ISH_RUNTIME
 #include "kernel/native_offload.h"
+#endif
 #include <unistd.h>
 
 #import "Minis-Swift.h"
@@ -184,7 +186,7 @@ static NSString *_Nullable noff_resolve_existing_input_path(NSString *path) {
     if (path.length == 0) return nil;
     NSFileManager *fm = [NSFileManager defaultManager];
 
-    if ([path hasPrefix:@"/var/minis/"] || [path hasPrefix:@"/home/"] || [path hasPrefix:@"/tmp/"]) {
+    if ([path hasPrefix:@"/var/minis/"] || [path hasPrefix:@"minis://"] || [path hasPrefix:@"/home/"] || [path hasPrefix:@"/tmp/"]) {
         NSString *mapped = noff_resolve_host_path(path);
         if (mapped && [fm fileExistsAtPath:mapped]) return mapped;
     }
@@ -435,7 +437,7 @@ static int cmd_run(int argc, char **argv, int stdin_fd, int stdout_fd, int stder
     // front with an actionable message instead.
     NSString *outputHostPath = nil;
     if (outputPath) {
-        if (![outputPath hasPrefix:@"/"]) {
+        if (![outputPath hasPrefix:@"/"] && ![outputPath hasPrefix:@"minis://"]) {
             NSString *msg = [NSString stringWithFormat:
                 @"--output must be an absolute path, got \"%@\". minis-model-use runs on the host and does not inherit the shell's current directory, so relative paths can't be resolved. Use an absolute path like /var/minis/workspace/out.jpg.",
                 outputPath];
@@ -444,7 +446,7 @@ static int cmd_run(int argc, char **argv, int stdin_fd, int stdout_fd, int stder
             noff_emit_json(stdout_fd, err, compact, quiet);
             return NOFF_EXIT_INVALID_ARGS;
         }
-        if ([outputPath hasPrefix:@"/var/minis/"] || [outputPath hasPrefix:@"/home/"] || [outputPath hasPrefix:@"/tmp/"]) {
+        if ([outputPath hasPrefix:@"/var/minis/"] || [outputPath hasPrefix:@"minis://"] || [outputPath hasPrefix:@"/home/"] || [outputPath hasPrefix:@"/tmp/"]) {
             outputHostPath = noff_resolve_host_path(outputPath);
         } else {
             outputHostPath = outputPath;
@@ -588,6 +590,11 @@ static int model_use_handler(int argc, char **argv,
 
 // ── Registration ──
 
+int model_use_offload_execute_direct_io(int argc, char **argv, int stdin_fd, int stdout_fd, int stderr_fd) {
+    return model_use_handler(argc, argv, stdin_fd, stdout_fd, stderr_fd);
+}
+
+#if !DISABLE_ISH_RUNTIME
 void model_use_offload_register(void) {
     int err = native_offload_add_handler("minis-model-use", model_use_handler);
     if (err == 0) {
@@ -597,3 +604,4 @@ void model_use_offload_register(void) {
         NSLog(@"NativeOffloads: failed to register minis-model-use handler (err=%d)", err);
     }
 }
+#endif

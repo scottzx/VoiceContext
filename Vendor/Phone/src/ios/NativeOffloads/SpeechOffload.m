@@ -10,7 +10,9 @@
 #import <Speech/Speech.h>
 #import <AVFoundation/AVFoundation.h>
 #import "NativeOffloadUtils.h"
+#if !DISABLE_ISH_RUNTIME
 #include "kernel/native_offload.h"
+#endif
 #include <unistd.h>
 #include <math.h>
 
@@ -63,7 +65,7 @@ static NSString *resolved_audio_file_path(NSString *sourcePath) {
                            [NSCharacterSet whitespaceAndNewlineCharacterSet]];
     if (candidate.length == 0) return nil;
 
-    if (![candidate hasPrefix:@"/"]) {
+    if (![candidate hasPrefix:@"/"] && ![candidate hasPrefix:@"minis://"]) {
         return candidate;
     }
 
@@ -512,6 +514,11 @@ static int speech_handler(int argc, char **argv,
     return NOFF_EXIT_INVALID_ARGS;
 }
 
+int speech_offload_execute_direct_io(int argc, char **argv, int stdin_fd, int stdout_fd, int stderr_fd) {
+    return speech_handler(argc, argv, stdin_fd, stdout_fd, stderr_fd);
+}
+
+#if !DISABLE_ISH_RUNTIME
 void speech_offload_register(void) {
     int err = native_offload_add_handler("apple-speech", speech_handler);
     if (err == 0) {
@@ -521,3 +528,4 @@ void speech_offload_register(void) {
         NSLog(@"NativeOffloads: failed to register apple-speech handler (err=%d)", err);
     }
 }
+#endif

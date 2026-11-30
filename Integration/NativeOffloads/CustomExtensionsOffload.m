@@ -1,6 +1,8 @@
 #import <Foundation/Foundation.h>
 #import "NativeOffloadUtils.h"
+#if !DISABLE_ISH_RUNTIME
 #include "kernel/native_offload.h"
+#endif
 
 #if __has_include("Minis-Swift.h")
 #import "Minis-Swift.h"
@@ -55,6 +57,12 @@ static int custom_extensions_handler(int argc, char **argv,
     return [result[@"exit_code"] intValue];
 }
 
+int yima_extensions_offload_execute_direct_io(int argc, char **argv,
+                                              int stdin_fd, int stdout_fd, int stderr_fd) {
+    return custom_extensions_handler(argc, argv, stdin_fd, stdout_fd, stderr_fd);
+}
+
+#if !DISABLE_ISH_RUNTIME
 void yima_extensions_offload_register(void) {
     int err = native_offload_add_handler("yima-extensions", custom_extensions_handler);
     if (err == 0) {
@@ -64,3 +72,4 @@ void yima_extensions_offload_register(void) {
         NSLog(@"NativeOffloads: failed to register yima-extensions handler (err=%d)", err);
     }
 }
+#endif
