@@ -40,19 +40,40 @@ struct MCPIntegrationsView: View {
                     // [T-mcp-tools-refresh] Per-server tools entry: opens the
                     // sheet, which force-reconnects + re-pulls tools/list.
                     .contextMenu {
+                        #if DISABLE_ISH_RUNTIME
+                        if server.isHTTP && !server.isSTDIO {
+                            Button {
+                                toolsServer = server
+                            } label: {
+                                Label(AppLocalized("Refresh Tools"), systemImage: "arrow.clockwise")
+                            }
+                        }
+                        #else
                         Button {
                             toolsServer = server
                         } label: {
                             Label(AppLocalized("Refresh Tools"), systemImage: "arrow.clockwise")
                         }
+                        #endif
                     }
                     .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                        #if DISABLE_ISH_RUNTIME
+                        if server.isHTTP && !server.isSTDIO {
+                            Button {
+                                toolsServer = server
+                            } label: {
+                                Label(AppLocalized("Tools"), systemImage: "arrow.clockwise")
+                            }
+                            .tint(.blue)
+                        }
+                        #else
                         Button {
                             toolsServer = server
                         } label: {
                             Label(AppLocalized("Tools"), systemImage: "arrow.clockwise")
                         }
                         .tint(.blue)
+                        #endif
                     }
                 }
                 .onDelete { offsets in
@@ -132,14 +153,19 @@ struct MCPIntegrationsView: View {
     }
 
     private func row(for server: MCPServerConfig) -> some View {
-        HStack(spacing: 12) {
+        #if DISABLE_ISH_RUNTIME
+        let isUnsupportedLocalSTDIO = server.isSTDIO || !server.isHTTP
+        #else
+        let isUnsupportedLocalSTDIO = false
+        #endif
+        return HStack(spacing: 12) {
             Circle()
-                .fill(server.enabled ? Color.green : Color.gray)
+                .fill(isUnsupportedLocalSTDIO ? Color.gray.opacity(0.45) : (server.enabled ? Color.green : Color.gray))
                 .frame(width: 9, height: 9)
             VStack(alignment: .leading, spacing: 3) {
                 Text(server.id)
                     .font(.body)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(isUnsupportedLocalSTDIO ? .secondary : .primary)
                 HStack(spacing: 4) {
                     Text(server.isHTTP ? "HTTP" : (server.isSTDIO ? "STDIO" : "—"))
                         .font(.caption2.weight(.semibold))
@@ -149,6 +175,11 @@ struct MCPIntegrationsView: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
+                }
+                if isUnsupportedLocalSTDIO {
+                    Label(AppLocalized("仅桌面端 / DSH 支持，本机仅支持 HTTP MCP"), systemImage: "desktopcomputer")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
                 }
             }
             Spacer()

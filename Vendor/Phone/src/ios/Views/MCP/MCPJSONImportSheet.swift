@@ -41,20 +41,37 @@ struct MCPJSONImportSheet: View {
                 }
 
                 if !parsed.isEmpty {
-                    Section(AppLocalized("Preview")) {
+                    Section {
                         Text(String(format: AppLocalized("Found %d server(s)"), parsed.count))
                             .font(.subheadline.weight(.semibold))
                         ForEach(parsed) { server in
                             HStack(spacing: 8) {
-                                Image(systemName: server.isSTDIO ? "terminal" : "globe")
+                                Image(systemName: server.isSTDIO ? "desktopcomputer" : "globe")
                                     .foregroundStyle(.secondary)
-                                Text(server.id)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(server.id)
+                                    #if DISABLE_ISH_RUNTIME
+                                    if server.isSTDIO {
+                                        Text(AppLocalized("仅桌面端 / DSH 支持，本机仅支持 HTTP MCP"))
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    #endif
+                                }
                                 Spacer()
                                 Text(server.isSTDIO ? "STDIO" : "HTTP")
                                     .font(.caption2.weight(.semibold))
                                     .foregroundStyle(.secondary)
                             }
                         }
+                    } header: {
+                        Text(AppLocalized("Preview"))
+                    } footer: {
+                        #if DISABLE_ISH_RUNTIME
+                        if parsed.contains(where: \.isSTDIO) {
+                            Text(AppLocalized("STDIO 配置将保留用于跨设备同步，本机不会启用或运行。"))
+                        }
+                        #endif
                     }
                 }
             }
