@@ -12,12 +12,15 @@ enum VoiceAgentConfiguration {
             YimaPlacesSaveConfirmation.shared.isPresenting ? "请先确认或取消地点收藏，再跳转页面。" : nil
         }
         AsyncTaskNoticeManager.shared.historyOnlyTaskTypes.insert("story_playback")
+        #if DISABLE_ISH_RUNTIME
+        AgentRuntimePolicies.bootsShellForUnconfiguredSessions = false
+        #endif
         AgentRuntimePolicies.hostTools = [YimaItemsAgentTool.definition, YimaPlacesAgentTool.definition, AppNavigationTool.definition, AppPresentationTool.definition]
         // The minutes run is a document task: read, create and edit text files,
         // nothing else. `shell_execute` and `browser_use` stay out of the tool
         // set, so the two steps cannot reach the network — the guarantee is the
-        // registered policy, not a line of prompt. The shell runtime itself is
-        // still needed: the file tools live in the device sandbox.
+        // registered policy, not a line of prompt. Under DISABLE_ISH_RUNTIME the
+        // file tools operate directly on the app workspace via WorkspacePathRouter.
         AgentRuntimePolicies.register(source: MeetingMinutesRuntime.source, policy: .init(
             toolPolicyOverride: .standalone,
             allowedTools: MeetingMinutesRuntime.allowedTools,

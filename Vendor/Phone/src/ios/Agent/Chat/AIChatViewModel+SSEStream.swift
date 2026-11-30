@@ -1236,6 +1236,16 @@ extension AIChatViewModel {
             return "Browser: \((args["action"] as? String) ?? "?")..."
         case "read_image":
             return "Reading image \((args["path"] as? String) ?? "?")..."
+        case "apple_core", "apple_personal", "apple_media_sensors", "minis_platform":
+            return "Native: \((args["command"] as? String) ?? name)..."
+        case "yima_extensions":
+            return "Extensions: \((args["action"] as? String) ?? "?")..."
+        case "mcp_list_tools":
+            return "MCP list: \((args["server"] as? String) ?? "?")..."
+        case "mcp_call_tool":
+            let srv = (args["server"] as? String) ?? "?"
+            let tool = (args["tool"] as? String) ?? "?"
+            return "MCP \(srv): \(tool)..."
         default:
             return "Tool: \(name)"
         }

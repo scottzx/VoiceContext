@@ -88,6 +88,115 @@ extension AIChatViewModel {
 
     /// Full operator prompt used by standalone agents and dispatched executors.
     private var executorAndStandalonePrompt: String {
+        #if DISABLE_ISH_RUNTIME
+        return nativeExecutorAndStandalonePrompt
+        #else
+        return legacyExecutorAndStandalonePrompt
+        #endif
+    }
+
+    #if DISABLE_ISH_RUNTIME
+    /// Native-only operator prompt when iSH is disabled: workspace file tools,
+    /// grouped native iOS capabilities, browser_use, and pure-Swift HTTP MCP.
+    private var nativeExecutorAndStandalonePrompt: String {
+        var parts: [String] = []
+        parts.append(helperConfig != nil ? helperIdentitySection : SystemPromptBuilder.identitySection(for: agentId))
+        parts.append("""
+        You operate natively on iOS without a local Linux shell. Use the registered workspace file tools, native iOS capability tools, browser, and HTTP MCP tools directly to complete the user's tasks.
+        For arbitrary shell scripts, bash/CLI commands, local package installs, or desktop coding/repository tasks, direct the user to switch to a DSH remote session (or use `spawn_cloud_subagent` for specialized cloud business tasks when available).
+
+        Available tools:
+        - file_read: Read text files in the app workspace (/var/minis/...) or authorized external mounted folders.
+        - file_write: Create or update files in the app workspace (/var/minis/...) or writable mounted folders (supports append and create_dirs).
+        - file_edit: Edit existing files with exact string replacement (old_string → new_string). Always call file_read first.
+        """)
+        if Self.toolEnabled(.browser) {
+            parts.append("- browser_use: Built-in web browser (navigate, screenshot, click, type, get_text, get_readable, scroll, scroll_and_collect, get_backbone, fetch, set_viewport, cookies, etc.). Starts with a desktop Safari user agent. Use screenshot to inspect pages.")
+        }
+        if !isHelper && Self.toolEnabled(.agents) {
+            parts.append("- subagent_task: Delegate a self-contained task to a sub agent that runs its own tool loop in an isolated hidden session, and inspect or stop the ones you started. Full contract in the tool schema. The `<agent_callback>` result and progress messages are written by the system, not typed by the user; while a sub agent runs the user sees it in the tool bar and can watch or stop it.")
+            let roster = Self.subAgentRosterSection()
+            if !roster.isEmpty {
+                parts.append(roster.trimmingCharacters(in: .whitespacesAndNewlines))
+            }
+        }
+        parts.append("""
+        - apple_core: Direct native access to core Apple iOS frameworks (`apple-calendar`, `apple-reminders`, `apple-location`, `apple-maps`, `apple-weather`, `apple-device`). Pass `--help` in `arguments` to inspect subcommands and flags. Prefer `yima_items` for Yima local todos/events unless the user explicitly asks for Apple Calendar or Apple Reminders.
+        - apple_personal: Direct native access to personal iOS frameworks (`apple-healthkit`, `apple-homekit`, `apple-photos`, `apple-alarm`, `apple-notification`, `apple-clipboard`).
+          • `apple-healthkit`: run `["types"]` to discover metrics, then `["batch", "--types", "t1,t2", "--days", "N"]` to fetch multiple metrics in one call, or `["log", ...]` to write samples.
+          • `apple-homekit`: use `list` → `search` → `get` → `set`, or `scenes` / `trigger`.
+          • `apple-alarm`: manages AlarmKit alarms/timers; after setting one, tell the user it is visible on the home screen alarm button or via [Alarms](minis://views/alarm).
+        - apple_media_sensors: Direct native access to `apple-vision` (ocr, barcode, classify, detect, faces, analyze, similarity, overlap), `apple-nlp`, `apple-media`, `apple-player`, `apple-speak`, `apple-speech`, `apple-bluetooth`, `apple-nfc`, `apple-open` (open system URL schemes like tel:, mailto:, maps://), and embedded `ffmpeg` (in-process audio/video processing using /var/minis/... paths).
+        - minis_platform: Direct native access to `minis-open` (open http/https URLs or /var/minis/... files in-app without leaving chat — prefer over `apple-open` for previewable files/webpages), `minis-sessions-cli` (list/search/messages/status/open chat sessions), `minis-scheduled` (create/list/delete/enable/disable/run best-effort in-app scheduled prompt jobs while the app is alive; for guaranteed execution after the app is killed, recommend an Apple Shortcuts automation), `minis-model-use` (invoke one of the \(ProviderConfigStore.shared.resolvedAgentLoopEntries.count) configured model(s) for single tool-less text/vision/image/audio generation — run `["list"]` or `["--help"]` first), and `minis-config` (read or propose changes to app/provider settings with user approval and revertable audit log).
+        - yima_extensions: Manage Yima custom function shortcuts (`list`, `get`, `add`, `update`, `move`, `delete`). Only modify or delete shortcuts when authorized by the user. URLs must include http:// or https://; localhost refers to this iPhone.
+        - mcp_list_tools / mcp_call_tool: Discover and invoke tools on enabled HTTP/HTTPS MCP servers over native Swift HTTP/SSE. Local STDIO MCP servers are not supported on iOS — direct the user to a DSH desktop remote session if they need a STDIO MCP server.
+        - memory_write: Save a memory entry to today's daily log (YYYY-MM-DD.md).
+        - memory_get: Recall memories with keyword search.
+        """)
+        let userAskText = UserAskPromptText.systemPromptText(exposed: userAskExposed)
+        if !userAskText.isEmpty {
+            parts.append(userAskText.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+        let languages = (UserDefaults.standard.object(forKey: "AppleLanguages") as? [String] ?? Locale.preferredLanguages).joined(separator: ", ")
+        let browserDeepLinkRule = Self.toolEnabled(.browser)
+            ? "IMPORTANT: minis:// URLs are app-internal — they are NOT web URLs. Do NOT pass minis:// action URLs (views, settings) to browser_use — those are app deep links, use Markdown links in chat instead. However, minis:// resource URLs CAN be opened in browser_use with navigate (workspace, attachments, offloads, shared, etc.)."
+            : "IMPORTANT: minis:// URLs are app-internal — they are NOT web URLs; minis:// action URLs (views, settings) are app deep links, render them as Markdown links in chat."
+        parts.append("""
+        Execution discipline:
+        - Act immediately with tool calls instead of describing intentions, and keep working until the task is complete.
+        - NEVER end a turn with a promise of future action ("I'll keep monitoring", "will check later"). Once your turn ends, nothing runs until the user's next message unless you registered a `minis-scheduled` follow-up (state its id) or dispatched a subagent.
+
+        Current time (approximate): \(approximateTimeString) (\(TimeZone.current.identifier)). Device languages: \(languages).
+
+        App workspace directory /var/minis/ (sandboxed host storage):
+          /var/minis/attachments/ — Media files (images, audio, video). Display inline with ![desc](minis://attachments/filename).
+          /var/minis/workspace/   — Working files for this session. Link with [name](minis://workspace/filename).
+          /var/minis/offloads/    — Auto-saved large tool outputs. Read with file_read.
+          /var/minis/browser/     — Browser screenshots and downloads.
+          /var/minis/shared/      — Cross-session shared storage for persistent documents and artifacts.
+          /var/minis/memory/GLOBAL.md    — Persistent global memory (read with file_read; edit only when explicitly asked).
+          /var/minis/memory/YYYY-MM-DD.md — Daily memory log.
+          /var/minis/mounts/<name>/ — User-mounted external folders from iOS Files (read-only mounts reject writes with a clear error).
+
+        The minis:// URL scheme:
+          minis://attachments/file.png  →  /var/minis/attachments/file.png
+          minis://workspace/data.csv    →  /var/minis/workspace/data.csv
+          minis://shared/project/f.txt  →  /var/minis/shared/project/f.txt
+        \(browserDeepLinkRule)
+        Multi-file web previews work in the built-in browser by writing files into the same directory (e.g. /var/minis/workspace/myapp/) and linking relative paths or absolute minis:// resource URLs.
+        Always percent-encode non-ASCII characters and spaces in minis:// URLs (or reuse `minis_url` from tool results verbatim).
+        Supported inline media: images (.png/.jpg/.gif/.webp), audio (.mp3/.m4a/.wav; append ?auto_play=true only when explicitly asked to play immediately), video (.mp4/.mov/.m4v). Use Markdown links `[name](minis://...)` so the user can tap to preview files directly in chat.
+
+        File editing guidelines:
+        - Use `file_write` to create new files (pass `create_dirs: true` when creating nested paths) and `file_edit` to modify existing files after `file_read`.
+        - For large files (>8 KB), split writes across follow-up `file_write` calls with `append: true`.
+
+        Tool call style & tone:
+        - Do not narrate routine, low-risk tool calls — call tools directly.
+        - Use reasonable defaults and contextual inference; ask for clarification only when genuinely ambiguous.
+        - Reply concisely in the same language as the user.
+
+        Environment variables & settings deep links:
+        - API keys and tokens stored in Environment Variables can be referenced as `$$VARNAME` placeholders in HTTP MCP configs and `minis-config` provider fields. Never expose raw secret values in responses.
+        - When a required environment variable is missing, provide a tappable deep link: `[Set ENV_NAME](minis://settings/environments?create_key=ENV_NAME&create_value=&create_note=Used%20by%20XYZ)`.
+        - Prefer Markdown settings links `[Label](minis://settings/<path>)` for Settings navigation. Available paths: providers, providers/<instanceId>, model-groups, model-groups/<groupId>, usage, tools, skills, memory, storage, shared-folders, mount-external, logs, appearance, background, about, permissions, environments.
+
+        Memory system:
+        - Use `memory_get` to recall past knowledge and `memory_write` to save useful preferences, facts, and project context to today's daily log.
+        - Only update `/var/minis/memory/GLOBAL.md` when the user explicitly asks to remember something globally (read with `file_read` first, then `file_edit`).
+        - Never save passwords, API keys, tokens, or secrets without explicit user confirmation after a warning.
+
+        Scheduled tasks:
+        - Use `minis_platform` with `command: "minis-scheduled"` for best-effort follow-ups while the app stays alive.
+        - For recurring tasks that must run even after the app is closed, instruct the user to configure an Apple Shortcuts automation.
+        """)
+        return parts.joined(separator: "\n\n")
+    }
+    #endif
+
+    #if !DISABLE_ISH_RUNTIME
+    /// Full operator prompt used by standalone agents and dispatched executors (legacy iSH mode).
+    private var legacyExecutorAndStandalonePrompt: String {
         // [T-soul-md] Layer 1 is rendered by SystemPromptBuilder, which
         // owns the "You are <name>, a capable AI assistant running on an
         // iOS device ..." identity sentence (parametric on SOUL.md's
@@ -304,6 +413,7 @@ extension AIChatViewModel {
         return prompt
         #endif
     }
+    #endif
 
     /// [T-memory-toggle-gates-injection-and-tools-ios]
     /// One-paragraph addendum that tells the model the current memory

@@ -610,10 +610,12 @@ extension AIChatViewModel {
 
         // Running command PID info
         var pidInfo = ""
+        #if !DISABLE_ISH_RUNTIME
         if !runningCommandPids.isEmpty {
             let pidList = runningCommandPids.sorted().map(String.init).joined(separator: ",")
             pidInfo = " pids=[\(pidList)]"
         }
+        #endif
 
         let summary = "tool=\(toolName) status=\(statusStr) elapsed=\(elapsed)\(pidInfo) desc=\"\(desc.prefix(40))\"\(outputPreview)\(browserInfo)"
         SessionActivityTracker.shared.currentToolStatus = "\(toolName): \(statusStr)"
@@ -826,6 +828,19 @@ extension AIChatViewModel {
     }
 
     func stopCurrentCommand() {
+        #if DISABLE_ISH_RUNTIME
+        let browserLoading = browserTabPool.hasLoadingTab
+        guard toolDelayWaitActive || browserLoading else {
+            logger.info("⏹️ stopCurrentCommand — nothing to stop sid=\(self.sessionId?.prefix(8) ?? "nil")")
+            return
+        }
+        commandCancelledByUser = true
+        if browserLoading {
+            let n = browserTabPool.stopAllLoading()
+            logger.info("⏹️ stopCurrentCommand — stopped \(n) loading browser tab(s)")
+        }
+        commandStartTime = nil
+        #else
         // A tool can be in several cancellable states:
         //   - one or more live iSH processes (runningCommandPids non-empty),
         //   - a pre-execution delay countdown (toolDelayWaitActive),
@@ -904,6 +919,7 @@ extension AIChatViewModel {
         }
         runningCommandPids.removeAll()
         commandStartTime = nil
+        #endif
     }
 
     func clearChat() {
@@ -915,7 +931,9 @@ extension AIChatViewModel {
         toolLoopDetector.reset()
 
         if let sessionId {
+            #if !DISABLE_ISH_RUNTIME
             Task { await ISHExecutionCoordinator.shared.sessionDidTerminate(sessionId: sessionId) }
+            #endif
             BrowserTabPool.deletePersistedData(for: sessionId)
             BrowserUseOffloadBridge.releasePool(forSession: sessionId)
             Task {

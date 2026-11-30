@@ -166,6 +166,64 @@ private enum NativeCapabilityDirectExecutor {
     }
 }
 
+// MARK: - 0. AppleCoreTool (Standalone Access to Core Apple Capabilities)
+
+@MainActor
+enum AppleCoreTool {
+    static let commands: [String] = [
+        "apple-calendar",
+        "apple-reminders",
+        "apple-location",
+        "apple-maps",
+        "apple-weather",
+        "apple-device",
+    ]
+
+    static let definition = AgentToolDefinition(
+        name: "apple_core",
+        description: "Direct native access to core Apple iOS frameworks without a shell: apple-calendar (list/freebusy/calendars/create/update/delete), apple-reminders (list/create/update/complete/delete), apple-location (current/geocode/forward), apple-maps (search/route/eta), apple-weather (current/hourly/minute/daily/alerts/report), and apple-device (info/battery/storage). Pass `--help` in arguments to inspect any command's subcommands and flags. Note: for Yima local todos/events prefer `yima_items` unless the user explicitly asks for Apple Calendar or Apple Reminders.",
+        parameters: [
+            "tool_title": AgentToolParam(
+                type: .string,
+                description: "Short user-facing action summary in the user's language"
+            ),
+            "command": AgentToolParam(
+                type: .string,
+                description: "Core native Apple capability command",
+                enumValues: commands
+            ),
+            "arguments": AgentToolParam(
+                type: .stringArray,
+                description: "Literal CLI tokens after the command name (e.g. [\"list\", \"--today\"] or [\"--help\"]). No shell syntax."
+            ),
+            "stdin_text": AgentToolParam(
+                type: .string,
+                description: "Optional UTF-8 stdin payload."
+            ),
+        ],
+        required: ["command"]
+    )
+
+    static func validate(_ args: [String: Any]) throws -> (command: String, arguments: [String], stdinText: String?) {
+        let req = try NativeCapabilityValidation.validateGroupedInvocation(args, allowedCommands: commands)
+        return (req.command, req.arguments, req.stdinText)
+    }
+
+    static func execute(_ args: [String: Any], sessionId: String?) async -> (output: String, success: Bool) {
+        do {
+            let req = try validate(args)
+            return await NativeCapabilityDirectExecutor.execute(
+                command: req.command,
+                arguments: req.arguments,
+                stdinText: req.stdinText,
+                sessionId: sessionId
+            )
+        } catch {
+            return (error.localizedDescription, false)
+        }
+    }
+}
+
 // MARK: - 1. ApplePersonalTool
 
 @MainActor
@@ -558,14 +616,25 @@ enum NativeCapabilityTools {
 
     static let toolNames: Set<String> = Set(allDefinitions.map(\.name))
 
+    /// Full standalone native capability definitions (including `apple_core` for
+    /// non-voice standalone chats & local executor subagents, while `apple_native`
+    /// remains owned by `MeetingAppleTool` for voice turns).
+    static let standaloneDefinitions: [AgentToolDefinition] = [
+        AppleCoreTool.definition,
+    ] + allDefinitions
+
+    static let standaloneToolNames: Set<String> = Set(standaloneDefinitions.map(\.name))
+
     /// Dispatch a grouped native capability tool call by name.
-    /// Returns `nil` when `toolName` is not one of the 4 grouped tools.
+    /// Returns `nil` when `toolName` is not one of the grouped native tools.
     static func execute(
         toolName: String,
         args: [String: Any],
         sessionId: String?
     ) async -> (output: String, success: Bool)? {
         switch toolName {
+        case AppleCoreTool.definition.name:
+            return await AppleCoreTool.execute(args, sessionId: sessionId)
         case ApplePersonalTool.definition.name:
             return await ApplePersonalTool.execute(args, sessionId: sessionId)
         case AppleMediaSensorsTool.definition.name:

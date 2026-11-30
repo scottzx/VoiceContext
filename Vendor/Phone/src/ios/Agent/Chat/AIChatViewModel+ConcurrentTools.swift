@@ -80,6 +80,7 @@ extension AIChatViewModel {
     /// `ConcurrencyLimits` ([T-limits-per-parent]).
     static var maxConcurrentTools: Int { ConcurrencyLimits.toolsPerTurn }
 
+    #if !DISABLE_ISH_RUNTIME
     /// Set-typed view of currently-running shell PIDs.
     ///
     /// Backed by the singular `runningCommandPid: Int32` slot on
@@ -95,6 +96,7 @@ extension AIChatViewModel {
         get { runningCommandPid > 0 ? [runningCommandPid] : [] }
         set { runningCommandPid = newValue.first ?? 0 }
     }
+    #endif
 
     /// Tiny actor wrapping the per-turn image budget so concurrent tool
     /// tasks can race-free claim a slot for their image bytes.
@@ -504,6 +506,13 @@ extension AIChatViewModel {
         do {
         switch tu.name {
         case "shell_execute":
+            #if DISABLE_ISH_RUNTIME
+            toolOutput = "Error: Shell execution is disabled on iOS; use native tools, MCP tools, or switch to a remote DSH session."
+            toolSuccess = false
+            if msgIdx < messages.count, blockIdx < messages[msgIdx].blocks.count {
+                messages[msgIdx].blocks[blockIdx].content = toolOutput
+            }
+            #else
             let (command, timeout, delay, isBackground) = parseToolInput(from: argsJson)
 
             if command.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -754,8 +763,41 @@ extension AIChatViewModel {
                 ctLogger.info("[EnvVarRedact] shell_execute: masked \(redactHits) env-var value(s) in tool result")
             }
             toolOutput = redactedOut
+            #endif
 
         #if VOICE_AGENT_FUSION
+        #if DISABLE_ISH_RUNTIME
+        case let nativeTool where NativeCapabilityTools.standaloneToolNames.contains(nativeTool):
+            if let result = await NativeCapabilityTools.execute(
+                toolName: nativeTool,
+                args: toolArgs,
+                sessionId: self.sessionId
+            ) {
+                toolOutput = result.output
+                toolSuccess = result.success
+                if msgIdx < messages.count, blockIdx < messages[msgIdx].blocks.count {
+                    messages[msgIdx].blocks[blockIdx].content = result.output
+                }
+            } else {
+                toolOutput = "Error: Unsupported native tool '\(nativeTool)'."
+                toolSuccess = false
+            }
+        case let mcpTool where MCPAgentTools.toolNames.contains(mcpTool):
+            if let result = await MCPAgentTools.execute(
+                toolName: mcpTool,
+                args: toolArgs,
+                sessionId: self.sessionId
+            ) {
+                toolOutput = result.output
+                toolSuccess = result.success
+                if msgIdx < messages.count, blockIdx < messages[msgIdx].blocks.count {
+                    messages[msgIdx].blocks[blockIdx].content = result.output
+                }
+            } else {
+                toolOutput = "Error: Unsupported MCP tool '\(mcpTool)'."
+                toolSuccess = false
+            }
+        #endif
         case "answer_user":
             let result = await MeetingAnswerUserTool.execute(
                 toolArgs, sessionID: self.sessionId, sessionSource: self.sessionSource

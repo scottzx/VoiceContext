@@ -84,6 +84,9 @@ struct ScheduledPresetToolCall: Codable, Equatable, Sendable {
         guard command != nil || tool != nil || toolArgs != nil || timeoutSeconds != nil else {
             return .success(nil)
         }
+        #if DISABLE_ISH_RUNTIME
+        return .failure(.invalid("Preset shell commands are disabled on iOS; omit --command/--tool and describe the task in --prompt."))
+        #else
         if command != nil, toolArgs != nil {
             return .failure(.invalid("use either --command or --tool/--tool-args, not both"))
         }
@@ -139,6 +142,7 @@ struct ScheduledPresetToolCall: Codable, Equatable, Sendable {
             return .failure(.invalid("--command-timeout must be between 1s and 1h"))
         }
         return .success(ScheduledPresetToolCall(kind: .shell(command: cmd, timeoutSeconds: timeout)))
+        #endif
     }
 
     static func normalizeToolName(_ raw: String) -> String {

@@ -1423,17 +1423,25 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
             xml += "  <skill>\n"
             xml += "    <name>\(escapedName)</name>\n"
             xml += "    <description>\(escapedDesc)</description>\n"
+            #if DISABLE_ISH_RUNTIME
+            xml += "    <path>/var/minis/skills/\(skill.id)/SKILL.md</path>\n"
+            #else
             xml += liteMode
                 ? "    <load>cat /var/minis/skills/\(skill.id)/SKILL.md</load>\n"
                 : "    <path>/var/minis/skills/\(skill.id)/SKILL.md</path>\n"
+            #endif
             xml += "  </skill>\n"
         }
         xml += "</available_skills>"
 
         var fragment = "Skills:\n"
+        #if DISABLE_ISH_RUNTIME
+        fragment += "Reusable instruction sets stored at /var/minis/skills/<name>/SKILL.md. Call `file_read` on the SKILL.md path to load full instructions before using a skill.\n\n"
+        #else
         fragment += liteMode
             ? "Reusable instruction sets. When one fits the task, load it FIRST by running its <load> line verbatim as a shell_execute command, then follow the instructions it prints.\n\n"
             : "Reusable instruction sets stored at /var/minis/skills/<name>/SKILL.md. Read the SKILL.md file to load full instructions before using a skill.\n\n"
+        #endif
         fragment += xml
 
         if hasMore {

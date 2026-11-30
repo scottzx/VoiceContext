@@ -27,10 +27,15 @@ enum SubagentTools {
     static let maxRunSeconds = 1800
 
     static var definitions: [AgentToolDefinition] {
-        [
+        #if DISABLE_ISH_RUNTIME
+        let spawnSubagentDescription = "Hand one self-contained chunk of work to an on-device background subagent, and get back a task_id immediately. The subagent has the local native execution toolset (workspace file read/write/edit, native iOS capabilities, web browser, HTTP MCP tools) that you do not have — this is how anything beyond conversation actually gets done on-device. It starts with NO context from this conversation, so the prompt you write must carry everything it needs. It can read your memory but cannot write to it, and it has no way to talk to the user: it reports its result back to you, and you deliver it. Files it produces go in /var/minis/shared/tasks/<task_id>/, which you can file_read once it is done. It always runs asynchronously and notifies you via async_task_notice when complete."
+        #else
+        let spawnSubagentDescription = "Hand one self-contained chunk of work to an on-device background subagent (iPhone local iSH), and get back a task_id immediately. The subagent has the local execution toolset (shell, file write/edit, browser) that you do not have — this is how anything beyond conversation actually gets done. It starts with NO context from this conversation, so the prompt you write must carry everything it needs. It can read your memory but cannot write to it, and it has no way to talk to the user: it reports its result back to you, and you deliver it. Files it produces go in /var/minis/shared/tasks/<task_id>/, which you can file_read once it is done. It always runs asynchronously and notifies you via async_task_notice when complete."
+        #endif
+        return [
             AgentToolDefinition(
                 name: "spawn_subagent",
-                description: "Hand one self-contained chunk of work to an on-device background subagent (iPhone local iSH), and get back a task_id immediately. The subagent has the local execution toolset (shell, file write/edit, browser) that you do not have — this is how anything beyond conversation actually gets done. It starts with NO context from this conversation, so the prompt you write must carry everything it needs. It can read your memory but cannot write to it, and it has no way to talk to the user: it reports its result back to you, and you deliver it. Files it produces go in /var/minis/shared/tasks/<task_id>/, which you can file_read once it is done. It always runs asynchronously and notifies you via async_task_notice when complete.",
+                description: spawnSubagentDescription,
                 parameters: [
                     "tool_title": AgentToolParam(type: .string, description: "A concise 5-10 word summary of what this tool call does, shown to the user (e.g. 'Start market research task', 'Kick off log analysis'). Use the same language as the user."),
                     "task_title": AgentToolParam(type: .string, description: "Short label for this task, shown to the user on the task card (e.g. '查上证指数收盘' / 'Analyze crash logs'). Use the same language as the user."),

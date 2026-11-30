@@ -37,6 +37,11 @@ extension AIChatViewModel {
     /// Registration and dispatch share the configured ceiling, including calls
     /// forged by a model or widened by a tool-visibility hook.
     func runtimeToolRefusal(name: String, tools: [AgentToolDefinition]) -> String? {
+        #if DISABLE_ISH_RUNTIME
+        if name == "shell_execute" {
+            return "Shell execution is disabled on iOS; use native tools, MCP tools, or switch to a remote DSH session."
+        }
+        #endif
         if runtimePolicy.blockedTools.contains(name) { return "This tool is disabled by the host runtime policy." }
         guard tools.contains(where: { $0.name == name }) else {
             return "This tool is not registered for the current round."
@@ -74,7 +79,12 @@ extension AIChatViewModel {
         // whole point of the mode is that the model has one obvious thing to
         // call. Skills survive because loading one is `cat SKILL.md`.
         if liteModeActive {
+            #if DISABLE_ISH_RUNTIME
+            let liteTools = LiteModePrompt.toolDefinitions.filter { $0.name != "shell_execute" }
+            return runtimePolicy.filter(liteTools, noticeDriven: isNoticeDriven)
+            #else
             return runtimePolicy.filter(LiteModePrompt.toolDefinitions, noticeDriven: isNoticeDriven)
+            #endif
         }
 
         let policy = effectiveToolPolicy
@@ -144,6 +154,7 @@ extension AIChatViewModel {
         }
 
         // Heavy, transcript-polluting tools — everyone except orchestrators.
+        #if !DISABLE_ISH_RUNTIME
         if policy == .standalone {
             tools.append(
                 AgentToolDefinition(
@@ -161,17 +172,33 @@ extension AIChatViewModel {
                 )
             )
         }
+        #endif
 
         // Reading is safe for both roles: an orchestrator needs to be able to
         // look at a file the user points it at, or re-read a result an
         // executor left in the shared workspace, without dispatching for it.
+        #if DISABLE_ISH_RUNTIME
+        let fileReadDescription = "Read a file from the app workspace filesystem (/var/minis/... or authorized mounted folders). Returns file content with metadata. Rejects binary files."
+        let fileReadPathDescription = "App workspace path to read (e.g. /var/minis/workspace/data.csv or /var/minis/shared/notes.md)"
+        let fileWriteDescription = "Write content to a file in the app workspace filesystem (/var/minis/... or writable mounted folders). Creates the file if it doesn't exist. Use append mode to add to existing files.\n\nIMPORTANT for large files (roughly >8KB): do NOT emit it as one call. Every byte of `content` is generated and streamed as tool arguments, so one huge call is slow and frequently dies mid-request. Instead, write the first chunk and extend it with follow-up calls using append: true."
+        let fileWritePathDescription = "App workspace path to write (e.g. /var/minis/workspace/notes.txt)"
+        let fileEditPathDescription = "App workspace path to the file to edit (e.g. /var/minis/workspace/notes.md)"
+        let browserUseDescription = "Control a web browser with a few tabs (list_tabs shows the ones you may use). Do NOT use this tool for minis:// action URLs (views, settings) — those are app deep links, use Markdown links in chat instead. The browser supports both web URLs and minis:// resource URLs. Use minis:// URLs to preview session files (e.g. navigate to minis://workspace/index.html). Sub-resources (JS, CSS, images, fonts) referenced via minis:// absolute paths or relative paths within HTML pages resolve correctly. Use navigate to open URLs, screenshot to see the page (returns an image), click/type to interact with elements, get_text/get_readable to extract content, scroll to navigate long pages, scroll_and_collect to scroll through infinite-scroll/virtual-rendered pages (like Twitter/X timelines) and accumulate unique content items across scroll positions in a single call, find_elements to discover interactive elements, get_page_info for page metadata, get_backbone to get a structural overview of the page DOM as a simplified tree, fetch to download files/resources using the page's session (returns metadata and a minis:// URL), new_tab to open an additional tab, close_tab to close a tab, and list_tabs to see all open tabs. Use set_viewport with viewport_width + viewport_height to override the viewport for the current session (e.g. before screenshotting a 1920×1080 HTML composition that would otherwise be cropped to the phone viewport); pass reset=true to drop the session override and fall back to the global browser setting. Use get_cookies to retrieve cookies for the current page URL / current site root domain only (including HttpOnly cookies). get_cookies supports optional 'keyword' (filter by cookie name) and 'fuzzy' (true=contains match, false=exact match, default true). It returns only a summary and an offload file path — raw cookie values are NOT included in the tool response. Use set_cookies to write cookies into the current page's cookie store via the native cookie store (so even HttpOnly cookies, which JS cannot set, land). Pass a 'cookies' array of objects, each with name + value (required) and optional domain (defaults to the current page host), path (defaults to '/'), secure, http_only, and expires (Unix timestamp in seconds; omit for a session cookie). Use wait_for_dom_stable to wait until the page DOM stops changing (useful after navigation or interactions that trigger async data loading — polls every 0.5s, resolves when mutation rate gradient is stable for 3+ intervals, default timeout 10s). Use tab_id to target a specific tab (defaults to the most recently used tab)."
+        #else
+        let fileReadDescription = "Read a file from the Linux filesystem. Faster than shell_execute for reading files — no shell overhead. Returns file content with metadata. Rejects binary files."
+        let fileReadPathDescription = "Absolute Linux path to read (e.g. /var/minis/workspace/data.csv)"
+        let fileWriteDescription = "Write content to a file on the Linux filesystem. Faster than shell_execute for writing files. Creates the file if it doesn't exist. Use append mode to add to existing files.\n\nIMPORTANT for large files (roughly >8KB): do NOT emit it as one call. Every byte of `content` is generated and streamed as tool arguments, so one huge call is slow and frequently dies mid-request. Instead either (a) write the first chunk, then extend it with further calls using append: true, or (b) when the content is repetitive or computable (SVG charts, generated tables, boilerplate), write a short script and run it with shell_execute — generating 2KB of code that emits 100KB beats transcribing 100KB."
+        let fileWritePathDescription = "Absolute Linux path to write (e.g. /root/test.txt)"
+        let fileEditPathDescription = "Absolute Linux path to the file to edit (e.g. /root/script.py)"
+        let browserUseDescription = "Control a web browser with a few tabs (list_tabs shows the ones you may use). Do NOT use this tool for minis:// action URLs (open_terminal, views, settings) — those are app deep links, use Markdown links in chat instead. The browser supports both web URLs and minis:// resource URLs. Use minis:// URLs to preview session files (e.g. navigate to minis://workspace/index.html). Sub-resources (JS, CSS, images, fonts) referenced via minis:// absolute paths or relative paths within HTML pages resolve correctly. Use navigate to open URLs, screenshot to see the page (returns an image), click/type to interact with elements, get_text/get_readable to extract content, scroll to navigate long pages, scroll_and_collect to scroll through infinite-scroll/virtual-rendered pages (like Twitter/X timelines) and accumulate unique content items across scroll positions in a single call, find_elements to discover interactive elements, get_page_info for page metadata, get_backbone to get a structural overview of the page DOM as a simplified tree, fetch to download files/resources using the page's session (returns metadata and a minis:// URL), new_tab to open an additional tab, close_tab to close a tab, and list_tabs to see all open tabs. Use set_viewport with viewport_width + viewport_height to override the viewport for the current session (e.g. before screenshotting a 1920×1080 HTML composition that would otherwise be cropped to the phone viewport); pass reset=true to drop the session override and fall back to the global browser setting. Use get_cookies to retrieve cookies for the current page URL / current site root domain only (including HttpOnly cookies). get_cookies supports optional 'keyword' (filter by cookie name) and 'fuzzy' (true=contains match, false=exact match, default true). It returns only a summary and an offload env file path — raw cookie values are NOT included in the tool response. To reuse cookies in shell commands: `. /var/minis/offloads/env_cookies_xxx.sh && command`. You may define alias variables when needed. Use set_cookies to write cookies into the current page's cookie store via the native cookie store (so even HttpOnly cookies, which JS cannot set, land). Pass a 'cookies' array of objects, each with name + value (required) and optional domain (defaults to the current page host), path (defaults to '/'), secure, http_only, and expires (Unix timestamp in seconds; omit for a session cookie). Use wait_for_dom_stable to wait until the page DOM stops changing (useful after navigation or interactions that trigger async data loading — polls every 0.5s, resolves when mutation rate gradient is stable for 3+ intervals, default timeout 10s). Use tab_id to target a specific tab (defaults to the most recently used tab)."
+        #endif
         tools.append(
             AgentToolDefinition(
                 name: "file_read",
-                description: "Read a file from the Linux filesystem. Faster than shell_execute for reading files — no shell overhead. Returns file content with metadata. Rejects binary files.",
+                description: fileReadDescription,
                 parameters: [
-                    "tool_title": AgentToolParam(type: .string, description: "A concise 5-10 word summary of what this tool call does, shown to the user (e.g. 'Read Python script contents', 'Check system configuration file'). Use the same language as the user."),
-                    "path": AgentToolParam(type: .string, description: "Absolute Linux path to read (e.g. /var/minis/workspace/data.csv)"),
+                    "tool_title": AgentToolParam(type: .string, description: "A concise 5-10 word summary of what this tool call does, shown to the user (e.g. 'Read notes file', 'Check configuration file'). Use the same language as the user."),
+                    "path": AgentToolParam(type: .string, description: fileReadPathDescription),
                     "offset": AgentToolParam(type: .integer, description: "1-based line number to start reading from (default: 1). Ignored when direction is 'tail'. If a previous read was truncated, its header ends with next_offset=N — pass that as offset to continue from where it stopped."),
                     "lines": AgentToolParam(type: .integer, description: "Maximum number of lines to return (default: all lines up to max_length)"),
                     "max_length": AgentToolParam(type: .integer, description: "Maximum character length of returned content (default: 15000)"),
@@ -197,10 +224,10 @@ extension AIChatViewModel {
                     // than transcribed should be, because generated bytes are the
                     // actual cost. Without this guidance the model happily emits one
                     // giant argument and the turn dies with no useful diagnostic.
-                    description: "Write content to a file on the Linux filesystem. Faster than shell_execute for writing files. Creates the file if it doesn't exist. Use append mode to add to existing files.\n\nIMPORTANT for large files (roughly >8KB): do NOT emit it as one call. Every byte of `content` is generated and streamed as tool arguments, so one huge call is slow and frequently dies mid-request. Instead either (a) write the first chunk, then extend it with further calls using append: true, or (b) when the content is repetitive or computable (SVG charts, generated tables, boilerplate), write a short script and run it with shell_execute — generating 2KB of code that emits 100KB beats transcribing 100KB.",
+                    description: fileWriteDescription,
                     parameters: [
-                        "tool_title": AgentToolParam(type: .string, description: "A concise 5-10 word summary of what this tool call does, shown to the user (e.g. 'Create Python statistics script', 'Write configuration file'). Use the same language as the user."),
-                        "path": AgentToolParam(type: .string, description: "Absolute Linux path to write (e.g. /root/test.txt)"),
+                        "tool_title": AgentToolParam(type: .string, description: "A concise 5-10 word summary of what this tool call does, shown to the user (e.g. 'Save summary markdown', 'Write configuration file'). Use the same language as the user."),
+                        "path": AgentToolParam(type: .string, description: fileWritePathDescription),
                         "content": AgentToolParam(type: .string, description: "The text content to write to the file. For large content prefer several appending calls over one huge one — see the tool description."),
                         "append": AgentToolParam(type: .boolean, description: "If true, append to existing file instead of overwriting (default: false)"),
                         "create_dirs": AgentToolParam(type: .boolean, description: "If true, create parent directories if they don't exist (default: false)"),
@@ -214,8 +241,8 @@ extension AIChatViewModel {
                     name: "file_edit",
                     description: "Make targeted edits to an existing file using exact string replacement. ALWAYS use file_read first to see the current file contents before editing. Prefer file_edit over file_write when modifying existing files — only the changed part needs to be specified. The old_string must match exactly one location in the file (including whitespace/indentation), unless replace_all is true.",
                     parameters: [
-                        "tool_title": AgentToolParam(type: .string, description: "A concise 5-10 word summary of what this tool call does, shown to the user (e.g. 'Fix typo in Python script', 'Update config value'). Use the same language as the user."),
-                        "path": AgentToolParam(type: .string, description: "Absolute Linux path to the file to edit (e.g. /root/script.py)"),
+                        "tool_title": AgentToolParam(type: .string, description: "A concise 5-10 word summary of what this tool call does, shown to the user (e.g. 'Fix typo in notes', 'Update config value'). Use the same language as the user."),
+                        "path": AgentToolParam(type: .string, description: fileEditPathDescription),
                         "old_string": AgentToolParam(type: .string, description: "The exact text to find in the file. Must match precisely including whitespace and indentation. Must be unique in the file unless replace_all is true."),
                         "new_string": AgentToolParam(type: .string, description: "The replacement text. Use empty string to delete old_string."),
                         "replace_all": AgentToolParam(type: .boolean, description: "If true, replace ALL occurrences of old_string (default: false)"),
@@ -227,7 +254,7 @@ extension AIChatViewModel {
             tools.append(
                 AgentToolDefinition(
                     name: "browser_use",
-                    description: "Control a web browser with a few tabs (list_tabs shows the ones you may use). Do NOT use this tool for minis:// action URLs (open_terminal, views, settings) — those are app deep links, use Markdown links in chat instead. The browser supports both web URLs and minis:// resource URLs. Use minis:// URLs to preview session files (e.g. navigate to minis://workspace/index.html). Sub-resources (JS, CSS, images, fonts) referenced via minis:// absolute paths or relative paths within HTML pages resolve correctly. Use navigate to open URLs, screenshot to see the page (returns an image), click/type to interact with elements, get_text/get_readable to extract content, scroll to navigate long pages, scroll_and_collect to scroll through infinite-scroll/virtual-rendered pages (like Twitter/X timelines) and accumulate unique content items across scroll positions in a single call, find_elements to discover interactive elements, get_page_info for page metadata, get_backbone to get a structural overview of the page DOM as a simplified tree, fetch to download files/resources using the page's session (returns metadata and a minis:// URL), new_tab to open an additional tab, close_tab to close a tab, and list_tabs to see all open tabs. Use set_viewport with viewport_width + viewport_height to override the viewport for the current session (e.g. before screenshotting a 1920×1080 HTML composition that would otherwise be cropped to the phone viewport); pass reset=true to drop the session override and fall back to the global browser setting. Use get_cookies to retrieve cookies for the current page URL / current site root domain only (including HttpOnly cookies). get_cookies supports optional 'keyword' (filter by cookie name) and 'fuzzy' (true=contains match, false=exact match, default true). It returns only a summary and an offload env file path — raw cookie values are NOT included in the tool response. To reuse cookies in shell commands: `. /var/minis/offloads/env_cookies_xxx.sh && command`. You may define alias variables when needed. Use set_cookies to write cookies into the current page's cookie store via the native cookie store (so even HttpOnly cookies, which JS cannot set, land). Pass a 'cookies' array of objects, each with name + value (required) and optional domain (defaults to the current page host), path (defaults to '/'), secure, http_only, and expires (Unix timestamp in seconds; omit for a session cookie). Use wait_for_dom_stable to wait until the page DOM stops changing (useful after navigation or interactions that trigger async data loading — polls every 0.5s, resolves when mutation rate gradient is stable for 3+ intervals, default timeout 10s). Use tab_id to target a specific tab (defaults to the most recently used tab).",
+                    description: browserUseDescription,
                     parameters: [
                         "tool_title": AgentToolParam(type: .string, description: "A concise 5-10 word summary of what this tool call does, shown to the user (e.g. 'Open Wikipedia homepage', 'Take screenshot of current page'). Use the same language as the user."),
                         "action": AgentToolParam(type: .string, description: "The browser action to perform", enumValues: BrowserAction.allCases.map(\.rawValue)),
@@ -307,9 +334,17 @@ extension AIChatViewModel {
             // image is returned directly" to a text-only model would set up a
             // false expectation and invite it to re-call the tool when no pixels
             // arrive; the non-native branch returns a written description instead.
+            #if DISABLE_ISH_RUNTIME
+            let readImageDescription = nativeVision
+                ? "Read an image file from the app workspace filesystem and return it for visual analysis. Supports PNG, JPEG, GIF, WEBP, and other common image formats. Use this to inspect charts, downloaded images, screenshots, or any visual output. The image is returned directly for your analysis along with metadata (dimensions, file size)."
+                : "Read an image file from the app workspace filesystem and return a written description of it. Supports PNG, JPEG, GIF, WEBP, and other common image formats. Use this to inspect charts, downloaded images, screenshots, user-attached photos, or any visual output. You cannot see images directly, so the image is analyzed by a separate vision model and you receive its detailed description plus a transcription of any visible text, along with metadata (dimensions, file size). Because you cannot look again yourself, use the optional 'prompt' argument to ask for exactly what you need from the image — that is your only way to follow up on specific details."
+            let readImagePathDescription = "App workspace path (e.g. /var/minis/attachments/chart.png) or minis:// URL (e.g. minis://attachments/chart.png)"
+            #else
             let readImageDescription = nativeVision
                 ? "Read an image file from the Linux filesystem and return it for visual analysis. Supports PNG, JPEG, GIF, WEBP, and other common image formats. Use this to inspect generated charts, downloaded images, screenshots, or any visual output. The image is returned directly for your analysis along with metadata (dimensions, file size)."
                 : "Read an image file from the Linux filesystem and return a written description of it. Supports PNG, JPEG, GIF, WEBP, and other common image formats. Use this to inspect generated charts, downloaded images, screenshots, user-attached photos, or any visual output. You cannot see images directly, so the image is analyzed by a separate vision model and you receive its detailed description plus a transcription of any visible text, along with metadata (dimensions, file size). Because you cannot look again yourself, use the optional 'prompt' argument to ask for exactly what you need from the image — that is your only way to follow up on specific details."
+            let readImagePathDescription = "Linux path (e.g. /var/minis/attachments/chart.png) or minis:// URL (e.g. minis://attachments/chart.png)"
+            #endif
             // [T-ios-vision-group-t264 #182] The `prompt` argument is what makes
             // the non-native branch usable for anything but a generic caption:
             // the host model can't look at the image, so this is its only lever
@@ -324,7 +359,7 @@ extension AIChatViewModel {
                 description: readImageDescription,
                 parameters: [
                     "tool_title": AgentToolParam(type: .string, description: "A concise 5-10 word summary of what this tool call does, shown to the user (e.g. 'View generated bar chart', 'Inspect downloaded screenshot'). Use the same language as the user."),
-                    "path": AgentToolParam(type: .string, description: "Linux path (e.g. /var/minis/attachments/chart.png) or minis:// URL (e.g. minis://attachments/chart.png)"),
+                    "path": AgentToolParam(type: .string, description: readImagePathDescription),
                     "prompt": AgentToolParam(type: .string, description: promptDescription),
                 ],
                 required: ["tool_title", "path"],
@@ -383,10 +418,22 @@ extension AIChatViewModel {
             tools.append(Self.userAskToolDefinition)
         }
 
+        #if VOICE_AGENT_FUSION && DISABLE_ISH_RUNTIME
+        if policy == .standalone {
+            tools.append(contentsOf: NativeCapabilityTools.standaloneDefinitions)
+            tools.append(contentsOf: MCPAgentTools.definitions)
+        }
+        #endif
+
         tools.append(contentsOf: runtimeHostToolDefinitions)
-        return agentRole == .executor
+        let filtered = agentRole == .executor
             ? tools.filter { !runtimePolicy.blockedTools.contains($0.name) }
             : runtimePolicy.filter(tools, noticeDriven: isNoticeDriven)
+        #if DISABLE_ISH_RUNTIME
+        return filtered.filter { $0.name != "shell_execute" }
+        #else
+        return filtered
+        #endif
     }
 
 }

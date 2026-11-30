@@ -1842,7 +1842,11 @@ private let logger = AppLogger(category: "ModelUseOffload")
 
         // http(s):// — not supported. Tell the agent how to do it.
         if url.hasPrefix("http://") || url.hasPrefix("https://") {
+            #if DISABLE_ISH_RUNTIME
+            throw ModelUseError.invalidInput("http(s):// image URLs are not supported by minis-model-use. Download the file into /var/minis/workspace/ or /var/minis/browser/ first (for example via `browser_use` fetch), then reference the local path.")
+            #else
             throw ModelUseError.invalidInput("http(s):// image URLs are not supported by minis-model-use. Download first with `shell_execute` (curl/wget) into /var/minis/workspace/, then reference the local path.")
+            #endif
         }
 
         // file:// — keep behavior, but throw on missing.

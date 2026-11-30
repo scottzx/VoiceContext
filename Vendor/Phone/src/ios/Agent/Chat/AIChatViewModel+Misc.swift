@@ -30,6 +30,9 @@ extension AIChatViewModel {
     // MARK: - Kernel Boot
 
     func ensureKernelBooted() {
+        #if DISABLE_ISH_RUNTIME
+        return
+        #else
         guard AgentRuntimePolicies.requiresShellRuntime(for: sessionSource) else { return }
         guard kernelStatus == .notBooted else { return }
         kernelStatus = .booting
@@ -74,6 +77,7 @@ extension AIChatViewModel {
                 logger.error("[KernelBoot] error: \(error.localizedDescription)")
             }
         }
+        #endif
     }
 
     // MARK: - Prompt Queue

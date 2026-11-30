@@ -36,8 +36,13 @@ enum ChatMode: String, Codable, CaseIterable, Sendable, Identifiable {
             return String(localized: "Full toolset and instructions. Best for cloud models.",
                           comment: "Chat mode explanation: standard")
         case .lite:
+            #if DISABLE_ISH_RUNTIME
+            return String(localized: "Core file tools only, short prompt, skills still load. For small on-device models.",
+                          comment: "Chat mode explanation: lite")
+            #else
             return String(localized: "Shell tool only, short prompt, skills still load. For small on-device models that ignore tool calls.",
                           comment: "Chat mode explanation: lite")
+            #endif
         }
     }
 
@@ -79,6 +84,30 @@ enum LiteModePrompt {
 
     static func render(agentId: String?, timeString: String) -> String {
         let name = SystemPromptBuilder.agentDisplayName(for: agentId)
+        #if DISABLE_ISH_RUNTIME
+        return """
+        You are \(name), an AI assistant running natively on the user's iPhone. You have a compact set of workspace file tools (`file_read`, `file_write`) for working with files in the app workspace.
+
+        Tools:
+        - file_read — reads a text file under /var/minis/... or authorized mounted folders.
+        - file_write — creates or updates a text file under /var/minis/... or writable mounted folders.
+
+        How to use them (important):
+        - To read or write a file you MUST emit a real tool call. Writing code or commands in a fenced block does NOT execute anything.
+        - Never claim you read or wrote a file unless a tool call actually returned that result.
+        - When the question needs no tool — chat, explanation, translation, something you already know — just answer directly.
+        - After a tool returns, answer the user in their own language.
+        - Local shell/command execution is not available on iOS; for scripts or desktop CLI tasks, direct the user to a DSH remote session.
+
+        App workspace paths:
+        - /var/minis/workspace — scratch files for THIS chat only.
+        - /var/minis/shared — persistent shared storage across chats.
+        - /var/minis/attachments — media you want to show; embed it as ![desc](minis://attachments/<file>).
+        - Skills are reusable instructions. A list of them may appear later in this prompt; when one fits the task, load it with `file_read` on `/var/minis/skills/<name>/SKILL.md`, then follow what it says.
+
+        Current time (approximate): \(timeString) (\(TimeZone.current.identifier)).
+        """
+        #else
         return """
         You are \(name), an AI assistant running on the user's iPhone. You have a real Linux sandbox (Alpine Linux, BusyBox ash) on the device and one tool to drive it.
 
@@ -101,17 +130,44 @@ enum LiteModePrompt {
 
         Current time (approximate): \(timeString) (\(TimeZone.current.identifier)).
         """
+        #endif
     }
 
-    /// The single tool a `.lite` turn registers.
+    /// Tool definitions registered for a `.lite` turn.
     ///
     /// `tool_title` — required on every tool in the standard set so the UI can
     /// label the card — is dropped here: it is a non-blocking field (see
-    /// `preflightNonBlockingFields`), the card falls back to the command
-    /// itself, and every extra required property is one more thing a 2B model
-    /// can get wrong before it ever reaches `command`.
+    /// `preflightNonBlockingFields`), and every extra required property is one
+    /// more thing a small model can get wrong.
     static var toolDefinitions: [AgentToolDefinition] {
-        [
+        #if DISABLE_ISH_RUNTIME
+        return [
+            AgentToolDefinition(
+                name: "file_read",
+                description: "Read a text file from the app workspace filesystem (e.g. /var/minis/workspace/notes.md or /var/minis/skills/<name>/SKILL.md).",
+                parameters: [
+                    "path": AgentToolParam(type: .string, description: "Workspace file path to read (e.g. /var/minis/workspace/notes.md)."),
+                    "offset": AgentToolParam(type: .integer, description: "Optional 1-based start line."),
+                    "lines": AgentToolParam(type: .integer, description: "Optional maximum number of lines to return."),
+                ],
+                required: ["path"],
+                propertyOrdering: ["path", "offset", "lines"]
+            ),
+            AgentToolDefinition(
+                name: "file_write",
+                description: "Create or update a text file in the app workspace filesystem (e.g. /var/minis/workspace/output.md).",
+                parameters: [
+                    "path": AgentToolParam(type: .string, description: "Workspace file path to write (e.g. /var/minis/workspace/output.md)."),
+                    "content": AgentToolParam(type: .string, description: "Text content to write."),
+                    "append": AgentToolParam(type: .boolean, description: "If true, append instead of overwriting."),
+                    "create_dirs": AgentToolParam(type: .boolean, description: "If true, create missing parent directories."),
+                ],
+                required: ["path", "content"],
+                propertyOrdering: ["path", "content", "append", "create_dirs"]
+            ),
+        ]
+        #else
+        return [
             AgentToolDefinition(
                 name: "shell_execute",
                 description: "Run a shell command on the device's Linux sandbox and return its output. Use it for files, scripts, package installs, network requests — anything a terminal can do.",
@@ -123,5 +179,6 @@ enum LiteModePrompt {
                 propertyOrdering: ["command", "timeout"]
             )
         ]
+        #endif
     }
 }

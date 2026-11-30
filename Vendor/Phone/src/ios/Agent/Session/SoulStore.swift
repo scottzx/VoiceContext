@@ -1089,8 +1089,13 @@ enum SystemPromptBuilder {
     /// IMPORTANT: keep this sentence in sync with the original literal
     /// that lived in `baseSystemPrompt` before SOUL.md existed. Wording
     /// changes here affect every chat.
+    #if DISABLE_ISH_RUNTIME
+    private static let identityTemplate =
+        "You are {name}, a capable AI assistant running natively on an iOS device with built-in workspace file tools, native iOS capabilities, web browsing, and HTTP MCP integrations. "
+    #else
     private static let identityTemplate =
         "You are {name}, a capable AI assistant running on an iOS device with a fully functional iSH Linux shell (Alpine Linux, aarch64). "
+    #endif
 
     /// Render the identity sentence (template + name) and optionally
     /// append the user-authored personality body from SOUL.md.

@@ -18,7 +18,11 @@ struct AgentRuntimePolicy {
     var noticeAllowedTools: Set<String>?
     var additionalTools: [AgentToolDefinition] = []
     var replyDelivery: AgentReplyDeliveryPolicy?
+    #if DISABLE_ISH_RUNTIME
+    var requiresShellRuntime = false
+    #else
     var requiresShellRuntime = true
+    #endif
     var allowsLiteMode = true
     var allowsAutomaticSpeech = true
     var headless = false
@@ -56,7 +60,11 @@ enum AgentRuntimePolicies {
     ]
     static var hostTools: [AgentToolDefinition] = []
     /// Hosts with native-only professional sessions can keep optional shell lazy.
+    #if DISABLE_ISH_RUNTIME
+    static var bootsShellForUnconfiguredSessions = false
+    #else
     static var bootsShellForUnconfiguredSessions = true
+    #endif
     /// Native host callbacks are dispatched only after the existing policy,
     /// hooks and preflight gates in AIChatViewModel. Registration does not
     /// grant a role or interaction permission to call the tool.
@@ -80,8 +88,12 @@ enum AgentRuntimePolicies {
     }
 
     static func requiresShellRuntime(for source: String?) -> Bool {
+        #if DISABLE_ISH_RUNTIME
+        return false
+        #else
         guard let source, let policy = sources[source] else { return bootsShellForUnconfiguredSessions }
         return policy.requiresShellRuntime
+        #endif
     }
 
     static func policy(for source: String?) -> AgentRuntimePolicy {
