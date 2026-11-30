@@ -17,32 +17,37 @@ struct AppRouteDescriptor {
 /// Only routes with a mounted UI adapter are advertised. Parameter validation
 /// happens before publishing a command, independently of the model's schema.
 enum AppRouteCatalog {
-    static let descriptors: [AppRouteDescriptor] = [
-        .init(id: "chat", title: "聊天", parent: nil),
-        .init(id: "chat.session", title: "对话", parent: "chat", parameters: ["session_id": ["id"]]),
-        .init(id: "recordings.list", title: "记录", parent: nil),
-        .init(id: "recording.detail", title: "录音详情", parent: "recordings.list", parameters: ["recording_id": ["uuid"]]),
-        .init(id: "reminders", title: "提醒", parent: nil),
-        .init(id: "reminders.all", title: "全部事项", parent: "reminders"),
-        .init(id: "schedule.day", title: "某天日程", parent: "reminders", parameters: ["date": ["yyyy-MM-dd"]]),
-        .init(id: "tasks.list", title: "待办", parent: "reminders", parameters: ["filter": ["incomplete", "all"]]),
-        .init(id: "extensions", title: "拓展", parent: nil),
-        .init(id: "extension.settings", title: "设置", parent: "extensions"),
-        .init(id: "extension.skills", title: "技能", parent: "extensions"),
-        .init(id: "extension.models", title: "模型与服务", parent: "extensions"),
-        .init(id: "extension.soul", title: "助手设定", parent: "extensions"),
-        .init(id: "extension.memory", title: "记忆", parent: "extensions"),
-        .init(id: "extension.mcp", title: "工具连接", parent: "extensions"),
-        .init(id: "extension.hardware", title: "硬件设备", parent: "extensions"),
-        .init(id: "extension.terminal", title: "终端", parent: "extensions"),
-        .init(id: "extension.browser", title: "浏览器", parent: "extensions"),
-        .init(id: "extension.stories", title: "儿童故事机", parent: "extensions"),
-        .init(id: "extension.places", title: "美食地图", parent: "extensions"),
-        .init(id: "extension.places.show", title: "地图地点", parent: "extension.places", parameters: ["presentation_id": ["uuid"]]),
-        .init(id: "extension.custom_functions", title: "管理自定义功能", parent: "extensions"),
-        .init(id: "extension.custom", title: "自定义功能", parent: "extensions", parameters: ["id": ["uuid"]]),
-        .init(id: "artifact.preview", title: "内容预览", parent: "chat", parameters: ["artifact_id": ["session_id:artifact_uuid"]])
-    ]
+    static let descriptors: [AppRouteDescriptor] = {
+        var items: [AppRouteDescriptor] = [
+            .init(id: "chat", title: "聊天", parent: nil),
+            .init(id: "chat.session", title: "对话", parent: "chat", parameters: ["session_id": ["id"]]),
+            .init(id: "recordings.list", title: "记录", parent: nil),
+            .init(id: "recording.detail", title: "录音详情", parent: "recordings.list", parameters: ["recording_id": ["uuid"]]),
+            .init(id: "reminders", title: "提醒", parent: nil),
+            .init(id: "reminders.all", title: "全部事项", parent: "reminders"),
+            .init(id: "schedule.day", title: "某天日程", parent: "reminders", parameters: ["date": ["yyyy-MM-dd"]]),
+            .init(id: "tasks.list", title: "待办", parent: "reminders", parameters: ["filter": ["incomplete", "all"]]),
+            .init(id: "extensions", title: "拓展", parent: nil),
+            .init(id: "extension.settings", title: "设置", parent: "extensions"),
+            .init(id: "extension.skills", title: "技能", parent: "extensions"),
+            .init(id: "extension.models", title: "模型与服务", parent: "extensions"),
+            .init(id: "extension.soul", title: "助手设定", parent: "extensions"),
+            .init(id: "extension.memory", title: "记忆", parent: "extensions"),
+            .init(id: "extension.mcp", title: "工具连接", parent: "extensions"),
+            .init(id: "extension.hardware", title: "硬件设备", parent: "extensions"),
+            .init(id: "extension.browser", title: "浏览器", parent: "extensions"),
+            .init(id: "extension.stories", title: "儿童故事机", parent: "extensions"),
+            .init(id: "extension.places", title: "美食地图", parent: "extensions"),
+            .init(id: "extension.places.show", title: "地图地点", parent: "extension.places", parameters: ["presentation_id": ["uuid"]]),
+            .init(id: "extension.custom_functions", title: "管理自定义功能", parent: "extensions"),
+            .init(id: "extension.custom", title: "自定义功能", parent: "extensions", parameters: ["id": ["uuid"]]),
+            .init(id: "artifact.preview", title: "内容预览", parent: "chat", parameters: ["artifact_id": ["session_id:artifact_uuid"]])
+        ]
+        #if !DISABLE_ISH_RUNTIME
+        items.insert(.init(id: "extension.terminal", title: "终端", parent: "extensions"), at: 16)
+        #endif
+        return items
+    }()
 
     static func validate(routeID: String, params: [String: String]) -> String? {
         guard let route = descriptors.first(where: { $0.id == routeID }) else { return "Unknown app route." }

@@ -63,7 +63,18 @@ struct FileBrowserView: View {
 
     init(rootPath: URL? = nil, initialPath: URL? = nil, rootLabel: String? = nil,
          highlightFileName: String? = nil) {
+        #if DISABLE_ISH_RUNTIME
+        let defaultRoot: URL = {
+            if let sid = AIChatViewModel.activeSessionId,
+               let sessionDir = WorkspacePathRouter.shared.hostURL(forGuestPath: "/var/minis/workspace", sessionId: sid) {
+                return sessionDir.deletingLastPathComponent()
+            }
+            return AIChatViewModel.minisSharedPersistentDir
+        }()
+        let path = rootPath ?? defaultRoot
+        #else
         let path = rootPath ?? RootfsManager.shared.rootfsPath
+        #endif
         self.highlightFileName = highlightFileName
         _viewModel = StateObject(wrappedValue: FileBrowserViewModel(rootPath: path, initialPath: initialPath, rootLabel: rootLabel))
     }
@@ -217,8 +228,12 @@ struct FileBrowserView: View {
             }
         }
         .sheet(item: $moveOrCopyItem) { item in
+            #if DISABLE_ISH_RUNTIME
+            let initial: URL? = nil
+            #else
             let minisPath = viewModel.rootPath.appendingPathComponent("var/minis")
             let initial = FileManager.default.fileExists(atPath: minisPath.path) ? minisPath : nil
+            #endif
             NavigationStack {
                 DirectoryPickerView(
                     rootPath: viewModel.rootPath,
@@ -1060,7 +1075,9 @@ class FileBrowserViewModel: ObservableObject {
                 removedURL = item.url
             }
             if let linux = linuxPath(for: removedURL) {
+                #if !DISABLE_ISH_RUNTIME
                 RootfsManager.shared.removeFakefsPath(linux)
+                #endif
                 // If the deleted file lived under one of the FileProvider-exposed
                 // trees (/var/minis/{shared,skills,memory}/...), the Files app has
                 // a cached enumeration of the parent folder that is now stale.
@@ -1211,10 +1228,12 @@ class FileBrowserViewModel: ObservableObject {
             }
             let srcURL = currentPath.resolvingSymlinksInPath().appendingPathComponent(item.name)
             try MountedFolderCoordinator.move(from: srcURL, to: destURL)
+            #if !DISABLE_ISH_RUNTIME
             if let srcLinux = linuxPath(for: srcURL) {
                 RootfsManager.shared.removeFakefsPath(srcLinux)
             }
             RootfsManager.shared.registerSubtreeInMetaDB(hostRoot: destURL)
+            #endif
             Self.tracePotentialFPWrite(op: "move", destURL: destURL, srcURL: srcURL)
             loadItems()
             return true
@@ -1238,7 +1257,9 @@ class FileBrowserViewModel: ObservableObject {
             }
             let srcURL = currentPath.resolvingSymlinksInPath().appendingPathComponent(item.name)
             try MountedFolderCoordinator.copy(from: srcURL, to: destURL)
+            #if !DISABLE_ISH_RUNTIME
             RootfsManager.shared.registerSubtreeInMetaDB(hostRoot: destURL)
+            #endif
             Self.tracePotentialFPWrite(op: "copy", destURL: destURL, srcURL: srcURL)
             loadItems()
             return true
@@ -1323,12 +1344,16 @@ class FileBrowserViewModel: ObservableObject {
             do {
                 if fm.fileExists(atPath: destURL.path) {
                     try MountedFolderCoordinator.remove(at: destURL)
+                    #if !DISABLE_ISH_RUNTIME
                     if let destLinux = linuxPath(for: destURL) {
                         RootfsManager.shared.removeFakefsPath(destLinux)
                     }
+                    #endif
                 }
                 try MountedFolderCoordinator.copy(from: url, to: destURL)
+                #if !DISABLE_ISH_RUNTIME
                 RootfsManager.shared.registerSubtreeInMetaDB(hostRoot: destURL)
+                #endif
                 Self.tracePotentialFPWrite(op: "import", destURL: destURL, srcURL: url)
             } catch {
                 failCount += 1
@@ -1347,11 +1372,18 @@ class FileBrowserViewModel: ObservableObject {
     /// should skip meta.db updates in that case (e.g. when browsing the rootfs
     /// container directory itself, or mounted iCloud folders).
     private func linuxPath(for hostURL: URL) -> String? {
+        #if DISABLE_ISH_RUNTIME
+        return WorkspacePathRouter.shared.logicalPath(
+            forHostURL: hostURL,
+            sessionId: AIChatViewModel.activeSessionId
+        )
+        #else
         let dataPrefix = RootfsManager.shared.dataPath.standardized.path
         let std = hostURL.standardized.path
         if std == dataPrefix { return "/" }
         guard std.hasPrefix(dataPrefix + "/") else { return nil }
         return String(std.dropFirst(dataPrefix.count))
+        #endif
     }
 
     func navigateTo(_ item: FileItem) {

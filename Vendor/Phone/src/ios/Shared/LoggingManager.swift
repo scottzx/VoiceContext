@@ -95,7 +95,9 @@ final class LoggingManager: ObservableObject {
 
     /// Mirror the level into the iSH kernel's trace gate.
     private static func applyKernelVerbose(_ level: AppLogger.Level) {
+        #if !DISABLE_ISH_RUNTIME
         ish_set_verbose_trace(level <= .verbose)
+        #endif
     }
 
     private init() {

@@ -427,8 +427,10 @@ struct AIChatView: View {
     /// Populated lazily on first appearance.
     @State var totalSessionCount: Int? = nil
     @State var showBrowserSheet = false
+    #if !DISABLE_ISH_RUNTIME
     @State var showTerminal = false
     @State private var terminalInitCommand: String?
+    #endif
     @State var showAttachmentMenu = false
     @State private var isDropTargeted = false
     @State var showCamera = false
@@ -595,9 +597,15 @@ struct AIChatView: View {
 
     /// True when any sheet or fullScreenCover is presented (suppress auto-focus to avoid keyboard bugs).
     var hasOverlayPresented: Bool {
+        #if DISABLE_ISH_RUNTIME
+        showFileBrowser || showBrowserSheet || showCamera
+            || showPhotoPicker || showDocumentPicker || showModelPicker
+            || showTranscriptionModelDownload
+        #else
         showFileBrowser || showBrowserSheet || showTerminal || showCamera
             || showPhotoPicker || showDocumentPicker || showModelPicker
             || showTranscriptionModelDownload
+        #endif
     }
 
     /// Tracks whether this ChatView is the currently visible screen.
@@ -1260,8 +1268,19 @@ struct AIChatView: View {
         }
         .sheet(isPresented: $showFileBrowser) {
             NavigationStack {
+                #if DISABLE_ISH_RUNTIME
+                if let sid = vm.sessionId {
+                    let sessionRoot = AIChatViewModel.minisPersistentBase.appendingPathComponent(sid, isDirectory: true)
+                    let workspaceDir = sessionRoot.appendingPathComponent("workspace", isDirectory: true)
+                    let initial = FileManager.default.fileExists(atPath: workspaceDir.path) ? workspaceDir : sessionRoot
+                    FileBrowserView(rootPath: sessionRoot, initialPath: initial, rootLabel: "/var/minis")
+                } else {
+                    FileBrowserView(rootPath: AIChatViewModel.minisSharedPersistentDir, rootLabel: "/var/minis/shared")
+                }
+                #else
                 let base = RootfsManager.shared.dataPath
                 FileBrowserView(rootPath: base, initialPath: base.appendingPathComponent("var/minis"), rootLabel: "/")
+                #endif
             }
         }
         .sheet(isPresented: $showBrowserSheet) {
@@ -1389,6 +1408,7 @@ struct AIChatView: View {
                 }
             }
         }
+        #if !DISABLE_ISH_RUNTIME
         .fullScreenCover(isPresented: $showTerminal) {
             terminalInitCommand = nil
         } content: {
@@ -1404,6 +1424,7 @@ struct AIChatView: View {
                     }
             }
         }
+        #endif
         .fullScreenCover(isPresented: $showCamera, onDismiss: {
             minisLogger.info("[QuickAction] fullScreenCover(camera) onDismiss showCamera=\(showCamera)")
         }) {
@@ -1877,6 +1898,7 @@ struct AIChatView: View {
                 speechManager.stopRecording()
             }
         }
+        #if !DISABLE_ISH_RUNTIME
         .onChange(of: deepLink.showTerminal) { show in
             if show && !vm.isDSH {
                 terminalInitCommand = deepLink.terminalInitCommand
@@ -1885,6 +1907,7 @@ struct AIChatView: View {
                 deepLink.terminalInitCommand = nil
             }
         }
+        #endif
         // [T-ios-voiceover-announce] Announce the end of a turn to VoiceOver.
         // Deliberately a SEPARATE observer from the auto-focus handler below:
         // that one returns early when the auto-focus setting is off, and a

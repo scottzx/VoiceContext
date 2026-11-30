@@ -298,6 +298,7 @@ extension BackupImporter {
         report.bytesWritten = files.bytes
         report.missingBlobs = files.missingBlobs
 
+        #if !DISABLE_ISH_RUNTIME
         // [T-ios-skill-backup-fakefs] Make the restored bundled files visible
         // to the guest NOW. restoreFileTree only copies blobs into the App
         // Group directory; unlike SKILL.md (importSkillFromSync → syncToRootfs
@@ -327,6 +328,7 @@ extension BackupImporter {
             }
             logger.info("[Backup] skills: registered \(registered) meta.db entries for \(restoredSkillIds.count) restored skill dir(s)")
         }
+        #endif
         return report
     }
 

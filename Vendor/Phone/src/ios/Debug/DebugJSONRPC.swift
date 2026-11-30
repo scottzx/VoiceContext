@@ -174,7 +174,11 @@ final class DebugJSONRPC: @unchecked Sendable {
         case "debug.writeFile":
             return try handleWriteFile(params: params)
         case "debug.shellExecute":
+            #if DISABLE_ISH_RUNTIME
+            throw RPCError(code: -32601, message: "debug.shellExecute is unavailable when iSH runtime is disabled")
+            #else
             return try await handleShellExecute(params: params)
+            #endif
         case "debug.hardware.roster":
             return await MainActor.run { HardwareBridgeDebugRPC.roster(params: params) }
         case "debug.hardware.state":
@@ -190,7 +194,11 @@ final class DebugJSONRPC: @unchecked Sendable {
         case "debug.appInfo":
             return handleAppInfo(params: params)
         case "debug.ish.memStats":
+            #if DISABLE_ISH_RUNTIME
+            throw RPCError(code: -32601, message: "debug.ish.memStats is unavailable when iSH runtime is disabled")
+            #else
             return handleISHMemStats()
+            #endif
         case "debug.loadtest.getLimits":
             return await Self.loadTestLimits()
         case "debug.loadtest.setLimits":
@@ -305,7 +313,11 @@ final class DebugJSONRPC: @unchecked Sendable {
         case "debug.voice.panel":
             return try await handleVoicePanel(params: params)
         case "debug.rootfs.reset":
+            #if DISABLE_ISH_RUNTIME
+            throw RPCError(code: -32601, message: "debug.rootfs.reset is unavailable when iSH runtime is disabled")
+            #else
             return try await handleRootfsReset(params: params)
+            #endif
         case "debug.logs.list":
             return handleLogsList()
         case "debug.logs.read":
@@ -944,6 +956,7 @@ final class DebugJSONRPC: @unchecked Sendable {
         return ["action": action, "voiceActive": active]
     }
 
+    #if !DISABLE_ISH_RUNTIME
     /// debug.rootfs.reset — delete the rootfs so the next COLD launch reinstalls
     /// a clean copy. Used by test harnesses to recover an iSH mount wedged by
     /// heavy apk churn (processCreationFailed). Reset while the kernel is booted
@@ -964,6 +977,7 @@ final class DebugJSONRPC: @unchecked Sendable {
             throw RPCError(code: -32000, message: "rootfs reset failed: \(error.localizedDescription)")
         }
     }
+    #endif
 
     // MARK: - Log Handlers
 
@@ -1931,7 +1945,11 @@ final class DebugJSONRPC: @unchecked Sendable {
     private func resolveHostPath(_ path: String) -> URL {
         let stripped = path.hasPrefix("/") ? String(path.dropFirst()) : path
         if stripped.isEmpty {
+            #if DISABLE_ISH_RUNTIME
+            return AIChatViewModel.minisPersistentBase
+            #else
             return RootfsManager.shared.dataPath
+            #endif
         }
         // Support Library/ prefix to access app Library directory
         if stripped.hasPrefix("Library/") {
@@ -1956,7 +1974,18 @@ final class DebugJSONRPC: @unchecked Sendable {
                 return relative.isEmpty ? container : container.appendingPathComponent(relative)
             }
         }
+        #if DISABLE_ISH_RUNTIME
+        if let routed = WorkspacePathRouter.shared.hostURL(
+            forPathOrURL: path.hasPrefix("/") ? path : "/" + stripped,
+            sessionId: AIChatViewModel.activeSessionId
+        ) {
+            return routed
+        }
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
+        return docs.appendingPathComponent(stripped)
+        #else
         return RootfsManager.shared.dataPath.appendingPathComponent(stripped)
+        #endif
     }
 
     private func guardPathTraversal(_ path: String) throws {
@@ -2148,6 +2177,14 @@ final class DebugJSONRPC: @unchecked Sendable {
         // Apply requested permissions.
         try? fm.setAttributes([.posixPermissions: NSNumber(value: mode)], ofItemAtPath: url.path)
 
+        #if DISABLE_ISH_RUNTIME
+        _ = registerInGuest
+        let linuxPath = WorkspacePathRouter.shared.logicalPath(
+            forHostURL: url,
+            sessionId: AIChatViewModel.activeSessionId
+        )
+        let registered = false
+        #else
         // Compute the Linux-guest path by stripping the rootfs data/ prefix.
         // `resolveHostPath` writes into `<rootfsDataPath>/<relative>` for bare
         // paths, so the guest-visible path is `/<relative>`.
@@ -2165,6 +2202,7 @@ final class DebugJSONRPC: @unchecked Sendable {
             RootfsManager.shared.ensureFakefsMetadata(for: guestPath, isDirectory: false, mode: fakefsMode)
             registered = true
         }
+        #endif
 
         return [
             "ok": true,
@@ -2178,6 +2216,7 @@ final class DebugJSONRPC: @unchecked Sendable {
 
     // MARK: - Shell execute (synchronous, returns stdout/stderr)
 
+    #if !DISABLE_ISH_RUNTIME
     /// Run a shell command inside the iSH guest. Blocks until the process
     /// exits or the timeout fires. Returns captured stdout/stderr plus exit
     /// code and duration. Intended for automated debugging / test harnesses
@@ -2320,6 +2359,7 @@ final class DebugJSONRPC: @unchecked Sendable {
         let sem = DispatchSemaphore(value: 0)
         var result: ISHShellExecutionResult?
     }
+    #endif
 
     /// [T-ish-cluster-hitrate] Cluster-commit effectiveness, read live during a
     /// workload. Reports the hit rate AND the reason for every miss, plus the
@@ -2364,7 +2404,9 @@ final class DebugJSONRPC: @unchecked Sendable {
         let vm = ResourceSampler.vmInfo()
         var guestProcs: Int32 = -1
         var guestAnon: Int64 = 0
+        #if !DISABLE_ISH_RUNTIME
         if ISHKernel.shared.isBooted { ISHKernel.shared.getGuestProcessCount(&guestProcs, anonBytes: &guestAnon) }
+        #endif
         let device = UIDevice.current
         device.isBatteryMonitoringEnabled = true
         let thermal: String
@@ -2404,6 +2446,7 @@ final class DebugJSONRPC: @unchecked Sendable {
         ]
     }
 
+    #if !DISABLE_ISH_RUNTIME
     private func handleISHMemStats() -> Any {
         var calls: UInt64 = 0, full: UInt64 = 0, single: UInt64 = 0
         var whyMapped: UInt64 = 0, whyFlags: UInt64 = 0
@@ -2457,11 +2500,14 @@ final class DebugJSONRPC: @unchecked Sendable {
             "appFootprintMB": footprintMB,
         ]
     }
+    #endif
 
     private func handleAppInfo(params: [String: Any] = [:]) -> Any {
         let fm = FileManager.default
         let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first!
+        #if !DISABLE_ISH_RUNTIME
         let dataPath = RootfsManager.shared.dataPath
+        #endif
         let bundlePath = Bundle.main.bundlePath
         let library = fm.urls(for: .libraryDirectory, in: .userDomainMask).first!
 
@@ -2478,6 +2524,16 @@ final class DebugJSONRPC: @unchecked Sendable {
             buildDate = "unknown"
         }
 
+        #if DISABLE_ISH_RUNTIME
+        var result: [String: Any] = [
+            "documentsPath": docs.path,
+            "libraryPath": library.path,
+            "workspacePath": AIChatViewModel.minisPersistentBase.path,
+            "bundlePath": bundlePath,
+            "ishRuntimeDisabled": true,
+            "buildDate": buildDate,
+        ]
+        #else
         var result: [String: Any] = [
             "documentsPath": docs.path,
             "libraryPath": library.path,
@@ -2491,6 +2547,7 @@ final class DebugJSONRPC: @unchecked Sendable {
             "shellLeakGuard": ISHShellExecutor.leakGuardStatus(),
             "buildDate": buildDate,
         ]
+        #endif
 
         // Disk usage requires recursive directory walks that can be very slow
         // when alpine-rootfs/data has millions of files. Off by default; pass
@@ -2506,11 +2563,19 @@ final class DebugJSONRPC: @unchecked Sendable {
                 }
                 return total
             }
+            #if DISABLE_ISH_RUNTIME
+            result["diskUsage"] = [
+                "documents": dirSize(docs),
+                "workspace": dirSize(AIChatViewModel.minisPersistentBase),
+                "bundle": dirSize(URL(fileURLWithPath: bundlePath)),
+            ]
+            #else
             result["diskUsage"] = [
                 "documents": dirSize(docs),
                 "rootfsData": dirSize(dataPath),
                 "bundle": dirSize(URL(fileURLWithPath: bundlePath)),
             ]
+            #endif
         }
         return result
     }
@@ -3356,15 +3421,18 @@ final class DebugJSONRPC: @unchecked Sendable {
         let fm = FileManager.default
         let library = fm.urls(for: .libraryDirectory, in: .userDomainMask).first!
         let chatBase = library.appendingPathComponent("MinisChat", isDirectory: true)
-        let rootfs = RootfsManager.shared.rootfsPath
-        return [
+        var dbs: [(name: String, url: URL)] = [
             ("minis", chatBase.appendingPathComponent("minis.db")),
             ("skills", chatBase.appendingPathComponent("minis").appendingPathComponent("skills.db")),
             ("provider-config", chatBase.appendingPathComponent("provider-config.db")),
             ("voice-correction", chatBase.appendingPathComponent("voice-correction.db")),
             ("alarm-labels", chatBase.appendingPathComponent("alarm-labels.db")),
-            ("rootfs-meta", rootfs.appendingPathComponent("meta.db")),
         ]
+        #if !DISABLE_ISH_RUNTIME
+        let rootfs = RootfsManager.shared.rootfsPath
+        dbs.append(("rootfs-meta", rootfs.appendingPathComponent("meta.db")))
+        #endif
+        return dbs
     }
 
     private func resolveDatabase(_ name: String) throws -> URL {

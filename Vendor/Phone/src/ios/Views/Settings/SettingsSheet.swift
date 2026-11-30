@@ -189,11 +189,19 @@ struct SettingsSheet: View {
                         Label {
                             Text("Environment Variables")
                         } icon: {
+                            #if DISABLE_ISH_RUNTIME
+                            Image(systemName: "key.horizontal")
+                                .font(.system(size: 9))
+                                .foregroundStyle(.white)
+                                .frame(width: 21, height: 21)
+                                .background(.green, in: Circle())
+                            #else
                             Image(systemName: "terminal")
                                 .font(.system(size: 9))
                                 .foregroundStyle(.white)
                                 .frame(width: 21, height: 21)
                                 .background(.green, in: Circle())
+                            #endif
                         }
                     }
                 }

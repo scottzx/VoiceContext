@@ -136,7 +136,9 @@ final class NetworkMonitor {
         lastInterfaceTypes = activeInterfaceTypes(initialPath)
         logger.info("[Network] Monitor started — writing initial DNS config")
         NSLog("NetworkMonitor: about to refreshDns + dump proxy")
+        #if !DISABLE_ISH_RUNTIME
         ISHKernel.shared.refreshDns()
+        #endif
         dumpSystemProxySettings(reason: "monitor-start")
 
         monitor.pathUpdateHandler = { [weak self] path in
@@ -171,7 +173,9 @@ final class NetworkMonitor {
             logger.info("[Network] Path updated — refreshing DNS")
         }
 
+        #if !DISABLE_ISH_RUNTIME
         ISHKernel.shared.refreshDns()
+        #endif
         dumpSystemProxySettings(reason: typesChanged ? "interface-change" : "path-update")
 
         // Evict LLM provider connection pools ONLY when the active interface

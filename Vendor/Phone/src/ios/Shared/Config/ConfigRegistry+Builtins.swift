@@ -21,8 +21,10 @@ extension ConfigRegistry {
         registerProviderCollections(into: r)
         registerDefaults(into: r)
         registerSync(into: r)
+        #if !DISABLE_ISH_RUNTIME
         registerRootfsMirror(into: r)
         registerNetwork(into: r)
+        #endif
         registerSession(into: r)
         registerSoul(into: r)
         registerMemory(into: r)
@@ -1078,6 +1080,7 @@ extension ConfigRegistry {
 
     // MARK: Rootfs mirrors (alpine / pip / npm)
 
+    #if !DISABLE_ISH_RUNTIME
     @MainActor
     private static func registerRootfsMirror(into r: ConfigRegistry) {
         // Mirror selection is keyed by category. Persisted as
@@ -1167,6 +1170,7 @@ extension ConfigRegistry {
         ))
     }
     // END registerNetwork
+    #endif
 
     // MARK: Self-meta — read-only status queries
 
@@ -1194,6 +1198,7 @@ extension ConfigRegistry {
                 .string(URL(fileURLWithPath: NSHomeDirectory()).lastPathComponent)
             }
         ))
+        #if !DISABLE_ISH_RUNTIME
         r.register(ReadOnlyField(
             path: "system.rootfsDataPath",
             displayName: "Rootfs data path",
@@ -1210,6 +1215,17 @@ extension ConfigRegistry {
                 .string(ISHExecutionCoordinator.mountedSessionIdSnapshot ?? "")
             }
         ))
+        #else
+        r.register(ReadOnlyField(
+            path: "system.mountedSession",
+            displayName: "Active session",
+            description: "Chat session whose workspace /var/minis currently resolves against. Empty when no session is active. Read-only.",
+            valueSchema: .string(maxLength: 64),
+            reader: {
+                .string(AIChatViewModel.activeSessionId ?? "")
+            }
+        ))
+        #endif
 
         r.register(ClosureField(
             path: "permissions.minisConfig.enabled",
@@ -1467,12 +1483,14 @@ extension ConfigRegistry {
         return .text(AVSpeechSynthesisVoice(identifier: id)?.name ?? id)
     }
 
+    #if !DISABLE_ISH_RUNTIME
     /// [T-config-readable] A mirror base URL → the mirror's name.
     @MainActor private static func mirrorPhrase(_ v: ConfigValue) -> ReadableArg {
         guard case .string(let url) = v else { return ConfigReadableRenderer.genericPhrase(v) }
         if url.isEmpty { return .key("Default") }
         return .text(MirrorEntry.find(baseURL: url)?.name ?? ReadableCore.safeURL(url))
     }
+    #endif
 
     private static func fontScaleToken(_ level: FontScaleLevel) -> String {
         switch level {

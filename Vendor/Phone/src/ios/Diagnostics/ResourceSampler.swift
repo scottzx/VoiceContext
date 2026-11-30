@@ -47,6 +47,9 @@ final class ResourceSampler {
     private func sample(reason: String) {
         let vm = Self.vmInfo()
         let threads = Self.threadCount()
+        #if DISABLE_ISH_RUNTIME
+        let line = "fp=\(vm.footprint >> 20)MB vm=\(vm.virtual >> 20)MB thr=\(threads) why=\(reason)"
+        #else
         var guestProcs: Int32 = -1
         var guestAnon: Int64 = 0
         let kernel = ISHKernel.shared
@@ -55,6 +58,7 @@ final class ResourceSampler {
         }
         let line = "fp=\(vm.footprint >> 20)MB vm=\(vm.virtual >> 20)MB thr=\(threads) "
             + "gp=\(guestProcs) gmem=\(guestAnon >> 20)MB why=\(reason)"
+        #endif
         CrashBreadcrumbs.record("res", detail: line)
         CrashBreadcrumbs.setSlot("res", value: line)
     }

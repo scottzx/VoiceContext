@@ -72,9 +72,13 @@ enum DeepLinkRouter {
             }
 
         case "open_terminal":
+            #if DISABLE_ISH_RUNTIME
+            deepLinkLog.info("ignored open_terminal deep link — terminal runtime is disabled")
+            #else
             let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
             coord.terminalInitCommand = components?.queryItems?.first(where: { $0.name == "init_command" })?.value
             coord.showTerminal = true
+            #endif
 
         case "open":
             handleWebAppLauncherReturn(url: url)
@@ -209,11 +213,16 @@ enum DeepLinkRouter {
 
         case "rootfs", "rootfs-management", "rootfs_management",
              "mirrors":
+            #if DISABLE_ISH_RUNTIME
+            deepLinkLog.info("rootfs deep link '\(head)' degraded to Settings storage — iSH runtime is disabled")
+            coord.pendingSettingsTarget = .storage
+            #else
             // RootfsManagementView lives in its own sheet on iOS, not
             // inside the SettingsSheet stack. Mirrors live as a section
             // inside it, so /mirrors and /rootfs route to the same
             // destination, matching the Android implementation.
             coord.pendingRootfsManagement = true
+            #endif
 
         default:
             // Unknown path → land on Settings home instead of failing,

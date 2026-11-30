@@ -54,7 +54,9 @@ extension AIChatView {
         if imageGallery != nil { imageGallery = nil }
         if previewVideoFile != nil { previewVideoFile = nil }
         if fullBrowserURL != nil { fullBrowserURL = nil }
+        #if !DISABLE_ISH_RUNTIME
         if showTerminal { showTerminal = false }
+        #endif
         if showCamera { showCamera = false }
     }
 
@@ -166,11 +168,15 @@ extension AIChatView {
 
         // Terminal deep link: minis://open_terminal?init_command=...
         if url.host == "open_terminal" {
+            #if DISABLE_ISH_RUNTIME
+            minisLogger.info("[MinisLink] ignored open_terminal link — terminal runtime is disabled")
+            #else
             let comps = URLComponents(url: url, resolvingAgainstBaseURL: false)
             let initCmd = comps?.queryItems?.first(where: { $0.name == "init_command" })?.value
             let dl = DeepLinkCoordinator.shared
             dl.terminalInitCommand = initCmd
             dl.showTerminal = true
+            #endif
             return .handled
         }
         // View deep links: minis://views/alarm

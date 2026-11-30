@@ -64,11 +64,13 @@ final class DeepLinkCoordinator: ObservableObject {
     /// the sheet without pushing anything.
     @Published var pendingSettingsTarget: SettingsDeepLinkTarget?
 
+    #if !DISABLE_ISH_RUNTIME
     /// Open the dedicated Rootfs Management sheet (separate from the
     /// SettingsSheet on iOS — RootfsManagementView is presented via the
     /// `activeToolSheet = .rootfsManagement` path). Mirrors Android's
     /// `Routes.ROOTFS_MANAGEMENT` route.
     @Published var pendingRootfsManagement: Bool = false
+    #endif
 
     /// Switch to a specific session. ContentView observes this and sets
     /// `selectedSessionId` to the requested id (also reloading the
@@ -144,8 +146,10 @@ final class DeepLinkCoordinator: ObservableObject {
     }
 
     @Published var showAlarmList = false
+    #if !DISABLE_ISH_RUNTIME
     @Published var showTerminal = false
     @Published var terminalInitCommand: String?
+    #endif
 
     // MARK: - Legacy flags (retained for binding compatibility)
 

@@ -372,7 +372,11 @@ final class BackgroundKeepAliveManager: NSObject, ObservableObject, CLLocationMa
         lastLifecycle = transition
         lastLifecycleAt = Date()
         let sessions = SessionActivityTracker.shared.busySessions.count
+        #if DISABLE_ISH_RUNTIME
+        let shellRunning = false
+        #else
         let shellRunning = ShellCommandRingBuffer.hasRunningCommand
+        #endif
         let bgTask = isActive
         let remaining = UIApplication.shared.backgroundTimeRemaining
         let remainingStr = remaining > 99999 ? "unlimited" : String(format: "%.0fs", remaining)
@@ -471,8 +475,10 @@ final class BackgroundKeepAliveManager: NSObject, ObservableObject, CLLocationMa
         // a later real didEnterBackground is a no-op).
         if UIApplication.shared.applicationState == .background {
             appIsInBackground = true
+            #if !DISABLE_ISH_RUNTIME
             ISHKernel.shared.beginBackgroundCPUGovernor()
             logger.info("[BKA] launched in background — iSH CPU governor armed at setup")
+            #endif
         }
 
         // Observe app lifecycle
@@ -486,12 +492,14 @@ final class BackgroundKeepAliveManager: NSObject, ObservableObject, CLLocationMa
                 self.pendingForegroundTransition = false
                 self.appIsInBackground = true
                 self.backgroundEnteredAt = Date()
+                #if !DISABLE_ISH_RUNTIME
                 // [T-ish-bg-cpu-governor] Closed-loop governor replaces the
                 // old fixed 80% duty cycle (which sat exactly on the iOS
                 // background kill line and still measured 91% — see
                 // docs/internal/ish-bg-cpu-governor-design.md).
                 ISHKernel.shared.beginBackgroundCPUGovernor()
                 logger.info("[BKA] iSH background CPU governor STARTED")
+                #endif
                 self.logLifecycleSnapshot("Background")
                 // [T-ios-bg-location-arm-delay] Don't start location keep-alive
                 // immediately on backgrounding — arm it after a delay so a brief
@@ -524,8 +532,10 @@ final class BackgroundKeepAliveManager: NSObject, ObservableObject, CLLocationMa
                     guard self.pendingForegroundTransition else { return }
                     self.pendingForegroundTransition = false
                     self.appIsInBackground = false
+                    #if !DISABLE_ISH_RUNTIME
                     ISHKernel.shared.endBackgroundCPUGovernor()
                     logger.info("[BKA] iSH background CPU governor STOPPED (foreground)")
+                    #endif
                     self.logLifecycleSnapshot("Foreground")
                     // [T-ios-bg-location-arm-delay] Unified location-state
                     // cleanup on every foreground return — disarms, tears down

@@ -231,17 +231,29 @@ struct MountDetailView: View {
             Toggle(isOn: $allowWrite) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Allow writes")
+                    #if DISABLE_ISH_RUNTIME
+                    Text(allowWrite
+                         ? AppLocalized("Assistant and Files browser can modify files in this folder.")
+                         : AppLocalized("This mount is exposed as read-only to protect it from accidental edits."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    #else
                     Text(allowWrite
                          ? AppLocalized("AI, shell, and Files browser can modify files in this mount.")
                          : AppLocalized("This mount is exposed as read-only to protect it from accidental edits."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    #endif
                 }
             }
         } header: {
             Text("Permissions")
         } footer: {
+            #if DISABLE_ISH_RUNTIME
+            Text("When off, assistant tools cannot create, edit, or delete files in this folder.")
+            #else
             Text("When off, the iSH shell and AI tools cannot create, edit, or delete files in this mount.")
+            #endif
         }
     }
 

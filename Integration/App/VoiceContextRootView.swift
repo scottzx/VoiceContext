@@ -256,11 +256,19 @@ struct VoiceContextRootView: View {
         .task {
             MeetingAssistantController.shared.install()
             XiaolanVoiceController.shared.install()
+            #if DISABLE_ISH_RUNTIME
+            navigation.registerSupportedRoutes([
+                "chat", "chat.session", "recordings.list", "recording.detail", "reminders", "reminders.all", "schedule.day", "tasks.list",
+                "extensions", "extension.settings", "extension.skills", "extension.models", "extension.soul", "extension.memory",
+                "extension.mcp", "extension.hardware", "extension.browser", "extension.stories", "extension.places", "extension.places.show", "extension.custom", "extension.custom_functions", "artifact.preview"
+            ])
+            #else
             navigation.registerSupportedRoutes([
                 "chat", "chat.session", "recordings.list", "recording.detail", "reminders", "reminders.all", "schedule.day", "tasks.list",
                 "extensions", "extension.settings", "extension.skills", "extension.models", "extension.soul", "extension.memory",
                 "extension.mcp", "extension.hardware", "extension.terminal", "extension.browser", "extension.stories", "extension.places", "extension.places.show", "extension.custom", "extension.custom_functions", "artifact.preview"
             ])
+            #endif
             if offloadPermission.pendingRequest == nil { navigationPresentationDidDismiss() }
             await recordings.prepare()
             migrateMeetings()
@@ -456,7 +464,9 @@ private struct VoiceContextExtensionsView: View {
                         destinationTile(.hardware, title: AppLocalized("Hardware Devices"), symbol: "antenna.radiowaves.left.and.right")
                     }
                     extensionSection("工具") {
+                        #if !DISABLE_ISH_RUNTIME
                         destinationTile(.terminal, title: AppLocalized("终端"), symbol: "terminal")
+                        #endif
                         destinationTile(.browser, title: AppLocalized("浏览器"), symbol: "globe")
                         destinationTile(.stories, title: AppLocalized("儿童故事机"), symbol: "headphones")
                         XiaolanVoiceMenu {
@@ -494,7 +504,11 @@ private struct VoiceContextExtensionsView: View {
                         case .memory: MemoryManagementView()
                         case .mcp: MCPIntegrationsView()
                         case .hardware: HardwareBridgeSettingsView()
+                        #if !DISABLE_ISH_RUNTIME
                         case .terminal: terminalPage
+                        #else
+                        case .terminal: EmptyView()
+                        #endif
                         case .browser: browserPage
                         case .stories: StoryPlayerView()
                         case .customFunctions: CustomExtensionsManagementView(store: customFunctions)
@@ -520,9 +534,11 @@ private struct VoiceContextExtensionsView: View {
                 .appNavigationPage("extension.settings")
                 .offloadPermissionDialog()
         }
+        #if !DISABLE_ISH_RUNTIME
         .fullScreenCover(isPresented: $terminal, onDismiss: extensionPresentationDidDismiss) {
             NavigationStack { ISHTerminalView(showCloseButton: true) }.offloadPermissionDialog()
         }
+        #endif
         .sheet(isPresented: $browser, onDismiss: extensionPresentationDidDismiss) { BrowserSheetView(pool: browserPool).offloadPermissionDialog() }
         .fullScreenCover(item: $openedCustomFunction, onDismiss: extensionPresentationDidDismiss) { CustomExtensionBrowserView(item: $0).id($0.id) }
         .sheet(isPresented: $addCustomFunction, onDismiss: extensionPresentationDidDismiss) { CustomExtensionEditor(store: customFunctions) }
@@ -579,9 +595,12 @@ private struct VoiceContextExtensionsView: View {
         var destinations: [String: Destination] = [
             "extension.skills": .skills, "extension.models": .providers, "extension.soul": .soul,
             "extension.memory": .memory, "extension.mcp": .mcp, "extension.hardware": .hardware,
-            "extension.terminal": .terminal, "extension.browser": .browser, "extension.stories": .stories,
+            "extension.browser": .browser, "extension.stories": .stories,
             "extension.custom_functions": .customFunctions, "extension.places": .places(nil)
         ]
+        #if !DISABLE_ISH_RUNTIME
+        destinations["extension.terminal"] = .terminal
+        #endif
         if command.routeID == "extension.places.show" {
             guard let rawID = command.params["presentation_id"], let id = UUID(uuidString: rawID),
                   YimaPlacesPresentation.shared.request(id: id) != nil else {
@@ -682,6 +701,7 @@ private struct VoiceContextExtensionsView: View {
         .accessibilityLabel(Text(title))
     }
 
+    #if !DISABLE_ISH_RUNTIME
     private var terminalPage: some View {
         List {
             Section {
@@ -702,6 +722,7 @@ private struct VoiceContextExtensionsView: View {
         .navigationTitle("终端")
         .navigationBarTitleDisplayMode(.inline)
     }
+    #endif
 
     private var browserPage: some View {
         List {

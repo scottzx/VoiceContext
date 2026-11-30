@@ -102,10 +102,12 @@ final class SkillStore: ObservableObject {
         return library.appendingPathComponent("MinisChat/skills.db").path
     }
 
+    #if !DISABLE_ISH_RUNTIME
     private var rootfsSkillsDir: URL {
         let documents = fm.urls(for: .documentDirectory, in: .userDomainMask)[0]
         return documents.appendingPathComponent("alpine-rootfs/data/var/minis/skills")
     }
+    #endif
 
     private init() {
         openDatabase()
@@ -705,8 +707,10 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
             dbDeleteSkill(id: oldId)
             let oldDir = skillsDir.appendingPathComponent(oldId)
             try? fm.removeItem(at: oldDir)
+            #if !DISABLE_ISH_RUNTIME
             let oldRootfs = rootfsSkillsDir.appendingPathComponent(oldId)
             try? fm.removeItem(at: oldRootfs)
+            #endif
         }
 
         // Preserve local enabled state if skill already exists
@@ -883,7 +887,9 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
         }
 
         let skillDir = skillsDir.appendingPathComponent(skill.id)
+        #if !DISABLE_ISH_RUNTIME
         let rootfsDir = rootfsSkillsDir.appendingPathComponent(skill.id)
+        #endif
 
         for entry in entries {
             guard !entry.isDirectory else { continue }
@@ -898,6 +904,7 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
             try fm.createDirectory(at: destFile.deletingLastPathComponent(), withIntermediateDirectories: true)
             try entry.data.write(to: destFile)
 
+            #if !DISABLE_ISH_RUNTIME
             let rootfsFile = rootfsDir.appendingPathComponent(relativePath)
             try? fm.createDirectory(at: rootfsFile.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? entry.data.write(to: rootfsFile)
@@ -905,6 +912,7 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
             let linuxPath = "/var/minis/skills/\(skill.id)/\(relativePath)"
             ensureParentDirsInMetaDB(for: linuxPath)
             ensureFakefsMetadata(for: linuxPath, isDirectory: false)
+            #endif
         }
 
         // Re-mark dirty after all bundled files are written so the sync cycle
@@ -1104,10 +1112,11 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
     /// "SKILL.md" is always first; remaining files are sorted alphabetically.
     func listSkillFiles(_ skillId: String) -> [String] {
         let libraryDir = skillDirectoryURL(for: skillId)
-        let rootfsDir = rootfsSkillsDir.appendingPathComponent(skillId)
-
         var others = Set(collectRelativePaths(in: libraryDir))
+        #if !DISABLE_ISH_RUNTIME
+        let rootfsDir = rootfsSkillsDir.appendingPathComponent(skillId)
         others.formUnion(collectRelativePaths(in: rootfsDir))
+        #endif
 
         return ["SKILL.md"] + others.sorted()
     }
@@ -1119,8 +1128,12 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
         if let content = try? String(contentsOf: libraryFile, encoding: .utf8) {
             return content
         }
+        #if !DISABLE_ISH_RUNTIME
         let rootfsFile = rootfsSkillsDir.appendingPathComponent(skillId).appendingPathComponent(relativePath)
         return try? String(contentsOf: rootfsFile, encoding: .utf8)
+        #else
+        return nil
+        #endif
     }
 
     /// Writes content to any file inside the skill directory by relative path.
@@ -1132,6 +1145,7 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
             let fileURL = skillDirectoryURL(for: skillId).appendingPathComponent(relativePath)
             try fm.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
             try content.write(to: fileURL, atomically: true, encoding: .utf8)
+            #if !DISABLE_ISH_RUNTIME
             // Also sync to rootfs
             let rootfsFile = rootfsSkillsDir.appendingPathComponent(skillId).appendingPathComponent(relativePath)
             try? fm.createDirectory(at: rootfsFile.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -1144,6 +1158,7 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
             let linuxPath = "/var/minis/skills/\(skillId)/\(relativePath)"
             ensureParentDirsInMetaDB(for: linuxPath)
             ensureFakefsMetadata(for: linuxPath, isDirectory: false)
+            #endif
 
             // Update skill's updatedAt and mark dirty so bundled file changes trigger iCloud sync
             if let idx = skills.firstIndex(where: { $0.id == skillId }) {
@@ -1162,8 +1177,10 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
         let skillDir = skillsDir.appendingPathComponent(skillId)
         try? fm.removeItem(at: skillDir)
 
+        #if !DISABLE_ISH_RUNTIME
         let rootfsDir = rootfsSkillsDir.appendingPathComponent(skillId)
         try? fm.removeItem(at: rootfsDir)
+        #endif
 
         // Propagate the deletion to peer devices. Earlier builds
         // intentionally suppressed this so accidental local removals
@@ -1189,8 +1206,10 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
         dbDeleteSkill(id: skillId)
         let skillDir = skillsDir.appendingPathComponent(skillId)
         try? fm.removeItem(at: skillDir)
+        #if !DISABLE_ISH_RUNTIME
         let rootfsDir = rootfsSkillsDir.appendingPathComponent(skillId)
         try? fm.removeItem(at: rootfsDir)
+        #endif
     }
 
     func setEnabled(_ skillId: String, enabled: Bool) {
@@ -1603,6 +1622,7 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
                         dbUpdateSkillMeta(id: id, name: resolvedName, description: resolvedDesc, version: version, updatedAt: updatedAt)
                     }
                 } else {
+                    #if !DISABLE_ISH_RUNTIME
                     // SKILL.md missing from Library — check rootfs as well
                     let rootfsFile = rootfsSkillsDir.appendingPathComponent(id).appendingPathComponent("SKILL.md")
                     if let rootfsContent = try? String(contentsOf: rootfsFile, encoding: .utf8) {
@@ -1638,6 +1658,33 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
                             continue
                         }
                     }
+                    #else
+                    // [T-ios-skill-circuit-breaker] Guard against mass pruning when App Group storage is unready on cold start.
+                    var isDir: ObjCBool = false
+                    let storageReady = fm.fileExists(atPath: skillsDir.path, isDirectory: &isDir) && isDir.boolValue
+                    var totalCustom = 0
+                    var missingCustom = 0
+                    let sqlCount = "SELECT id, import_source FROM skills WHERE import_source != 'bundled'"
+                    var cStmt: OpaquePointer?
+                    if sqlite3_prepare_v2(db, sqlCount, -1, &cStmt, nil) == SQLITE_OK {
+                        while sqlite3_step(cStmt) == SQLITE_ROW {
+                            totalCustom += 1
+                            let sId = String(cString: sqlite3_column_text(cStmt, 0))
+                            let f1 = skillsDir.appendingPathComponent(sId).appendingPathComponent("SKILL.md")
+                            if !fm.fileExists(atPath: f1.path) {
+                                missingCustom += 1
+                            }
+                        }
+                        sqlite3_finalize(cStmt)
+                    }
+                    let tripped = storageReady && totalCustom >= 3 && missingCustom >= 3 && (Double(missingCustom) / Double(totalCustom) >= 0.40)
+                    if !storageReady || tripped {
+                        AppLogger(category: "SkillStore").error("Circuit breaker tripped or storage unready (\(missingCustom)/\(totalCustom) missing). Aborting dbDeleteSkill for \(id) to prevent mass data wipe.")
+                    } else {
+                        dbDeleteSkill(id: id)
+                        continue
+                    }
+                    #endif
                 }
 
                 let skill = Skill(
@@ -1683,6 +1730,7 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
     // MARK: - Rootfs Sync
 
     private func syncToRootfs(skill: Skill, content: String) {
+        #if !DISABLE_ISH_RUNTIME
         let destDir = rootfsSkillsDir.appendingPathComponent(skill.id)
         try? fm.createDirectory(at: destDir, withIntermediateDirectories: true)
 
@@ -1694,8 +1742,10 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
         ensureParentDirsInMetaDB(for: linuxSkillFile)
         ensureFakefsMetadata(for: linuxSkillDir, isDirectory: true)
         ensureFakefsMetadata(for: linuxSkillFile, isDirectory: false)
+        #endif
     }
 
+    #if !DISABLE_ISH_RUNTIME
     // MARK: - Fakefs meta.db helpers
 
     private static let SQLITE_TRANSIENT_PTR = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
@@ -1759,6 +1809,7 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
             ensureFakefsMetadata(for: dir, isDirectory: true)
         }
     }
+    #endif
 
     // MARK: - Helpers
 
@@ -1952,21 +2003,25 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
             if existingData != fileData {
                 try? fileData.write(to: destFile)
 
+                #if !DISABLE_ISH_RUNTIME
                 // Sync to rootfs only when file changed
                 let rootfsDir = rootfsSkillsDir.appendingPathComponent(skill.id)
                 let rootfsDest = rootfsDir.appendingPathComponent(relPath)
                 try? fm.createDirectory(at: rootfsDest.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try? fileData.write(to: rootfsDest)
+                #endif
                 logger.info("[siblings] wrote \(relPath) (\(fileData.count)B)")
             } else {
                 logger.info("[siblings] kept \(relPath) (unchanged, \(fileData.count)B)")
             }
             outcome.filesWritten += 1
 
+            #if !DISABLE_ISH_RUNTIME
             // Ensure fakefs metadata for file and parent dirs
             let linuxPath = "/var/minis/skills/\(skill.id)/\(relPath)"
             ensureParentDirsInMetaDB(for: linuxPath)
             ensureFakefsMetadata(for: linuxPath, isDirectory: false)
+            #endif
         }
     }
 
@@ -2255,7 +2310,9 @@ extension SkillStore {
             syncLogger.info("[IMPORT] '\(skillId)' unpacking ZIP: \(zipData.count) bytes, \(entries.count) entries total, \(bundledFiles.count) bundled files to extract")
 
             let skillDir = skillsDir.appendingPathComponent(skillId)
+            #if !DISABLE_ISH_RUNTIME
             let rootfsDir = rootfsSkillsDir.appendingPathComponent(skillId)
+            #endif
 
             // ZIP-as-truth pruning: every bundled file that exists locally
             // but isn't in the incoming ZIP must have been deleted on the
@@ -2271,10 +2328,12 @@ extension SkillStore {
             for rel in localBundled where !zipPaths.contains(rel) {
                 let libFile = skillDir.appendingPathComponent(rel)
                 try? fm.removeItem(at: libFile)
+                #if !DISABLE_ISH_RUNTIME
                 let rootfsFile = rootfsDir.appendingPathComponent(rel)
                 try? fm.removeItem(at: rootfsFile)
                 let linuxPath = "/var/minis/skills/\(skillId)/\(rel)"
                 removeFakefsPathIfPresent(linuxPath)
+                #endif
                 prunedCount += 1
                 syncLogger.info("[IMPORT] '\(skillId)' pruned stale bundled file: \(rel)")
             }
@@ -2294,6 +2353,7 @@ extension SkillStore {
                 try? fm.createDirectory(at: destFile.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try entry.data.write(to: destFile)
 
+                #if !DISABLE_ISH_RUNTIME
                 // Write to rootfs
                 let rootfsFile = rootfsDir.appendingPathComponent(rel)
                 try? fm.createDirectory(at: rootfsFile.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -2302,6 +2362,7 @@ extension SkillStore {
                 let linuxPath = "/var/minis/skills/\(skillId)/\(rel)"
                 ensureParentDirsInMetaDB(for: linuxPath)
                 ensureFakefsMetadata(for: linuxPath, isDirectory: false)
+                #endif
 
                 extractedCount += 1
                 syncLogger.info("[IMPORT] '\(skillId)' extracted: \(rel) (\(entry.data.count) bytes)")
@@ -2320,9 +2381,11 @@ extension SkillStore {
     /// removed above — fakefs cleanup is a niceness, not a correctness
     /// requirement.
     private func removeFakefsPathIfPresent(_ linuxPath: String) {
+        #if !DISABLE_ISH_RUNTIME
         if #available(iOS 17.0, *) {
             RootfsManager.shared.removeFakefsPath(linuxPath)
         }
+        #endif
     }
 }
 

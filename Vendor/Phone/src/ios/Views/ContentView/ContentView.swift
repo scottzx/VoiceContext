@@ -76,7 +76,9 @@ private let draftLog = AppLogger(category: "DraftSession")
 /// Sheets triggered from the toolbar menu, consolidated into a single `.sheet(item:)`.
 enum ToolSheet: String, Identifiable {
     case settings
+    #if !DISABLE_ISH_RUNTIME
     case rootfsManagement
+    #endif
     case browser
     case browserManagement
     case syncMigrationDetail
@@ -822,11 +824,13 @@ struct ContentView: View {
                 switchToSession(sessionId)
             }
         }
+        #if !DISABLE_ISH_RUNTIME
         .fullScreenCover(isPresented: $showTerminal) {
             NavigationStack {
                 ISHTerminalView(showCloseButton: true)
             }
         }
+        #endif
     }
 
     var sheetLayer: some View {
@@ -837,10 +841,12 @@ struct ContentView: View {
             CrashBreadcrumbs.record(sheet == nil ? "sheet.hide" : "sheet.show", detail: sheet?.rawValue ?? "")
             CrashBreadcrumbs.setSlot("sheet", value: sheet?.rawValue ?? "none")
         }
+        #if !DISABLE_ISH_RUNTIME
         .onChange(of: showTerminal) { shown in
             CrashBreadcrumbs.record(shown ? "sheet.show" : "sheet.hide", detail: "terminal")
             CrashBreadcrumbs.setSlot("sheet", value: shown ? "terminal" : "none")
         }
+        #endif
         .sheet(isPresented: $showAlarmList, onDismiss: { fetchAlarmsIfNeeded() }) {
             AlarmListView()
         }
@@ -848,6 +854,7 @@ struct ContentView: View {
             switch sheet {
             case .settings:
                 SettingsSheet(showTerminal: $showTerminal)
+            #if !DISABLE_ISH_RUNTIME
             case .rootfsManagement:
                 NavigationStack {
                     RootfsManagementView()
@@ -857,6 +864,7 @@ struct ContentView: View {
                             }
                         }
                 }
+            #endif
             case .browser:
                 BrowserSheetView(pool: browserPool)
             case .browserManagement:
@@ -1469,12 +1477,14 @@ struct ContentView: View {
                 activeToolSheet = .settings
             }
         }
+        #if !DISABLE_ISH_RUNTIME
         .onChange(of: deepLink.pendingRootfsManagement) { pending in
             if pending {
                 activeToolSheet = .rootfsManagement
                 deepLink.pendingRootfsManagement = false
             }
         }
+        #endif
         #if VOICE_AGENT_FUSION
         .sheet(isPresented: $showDSHServices, onDismiss: { dshListRevision = UUID() }) {
             DSHServiceSettingsView()
