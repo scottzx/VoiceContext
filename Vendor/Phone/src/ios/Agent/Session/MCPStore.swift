@@ -417,6 +417,10 @@ final class MCPStore: ObservableObject {
         servers.sort { $0.id.localizedCaseInsensitiveCompare($1.id) == .orderedAscending }
         save()
         noteSyncedLocalChange(names: [server.id])
+        #if DISABLE_ISH_RUNTIME
+        let serverId = server.id
+        Task { await MCPClientManager.shared.invalidate(server: serverId) }
+        #endif
     }
 
     func update(_ server: MCPServerConfig) {
@@ -430,14 +434,24 @@ final class MCPStore: ObservableObject {
         // [T-mcp-static-oauth] Drop the server's OAuth credentials + guest
         // bridge file with it.
         MCPOAuthController.purge(server: id)
+        #if DISABLE_ISH_RUNTIME
+        Task { await MCPClientManager.shared.invalidate(server: id) }
+        #endif
     }
 
     func toggle(id: String) {
         guard let idx = servers.firstIndex(where: { $0.id == id }) else { return }
+        #if DISABLE_ISH_RUNTIME
+        // Preserve synced STDIO server configs without enabling them locally on iOS.
+        guard servers[idx].isHTTP && !servers[idx].isSTDIO else { return }
+        #endif
         servers[idx].enabled.toggle()
         servers[idx].updatedAt = Date().timeIntervalSince1970
         save()
         noteSyncedLocalChange(names: [id])
+        #if DISABLE_ISH_RUNTIME
+        Task { await MCPClientManager.shared.invalidate(server: id) }
+        #endif
     }
 
     // MARK: - JSON import (format compat)
@@ -515,6 +529,14 @@ final class MCPStore: ObservableObject {
         servers.sort { $0.id.localizedCaseInsensitiveCompare($1.id) == .orderedAscending }
         save()
         noteSyncedLocalChange(names: parsed.map(\.id))
+        #if DISABLE_ISH_RUNTIME
+        let importedIds = parsed.map(\.id)
+        Task {
+            for id in importedIds {
+                await MCPClientManager.shared.invalidate(server: id)
+            }
+        }
+        #endif
     }
 
     /// Convenience: parse + commit in one call.
@@ -581,6 +603,12 @@ final class MCPStore: ObservableObject {
     // MARK: - Session overrides (mirror SkillStore)
 
     func isEnabledForSession(_ serverId: String, sessionId: String) -> Bool {
+        #if DISABLE_ISH_RUNTIME
+        guard let server = servers.first(where: { $0.id == serverId }),
+              server.isHTTP && !server.isSTDIO else {
+            return false
+        }
+        #endif
         if let override = dbSessionOverride(sessionId: sessionId, serverId: serverId) {
             return override
         }
@@ -588,6 +616,12 @@ final class MCPStore: ObservableObject {
     }
 
     func setSessionOverride(serverId: String, sessionId: String, enabled: Bool) {
+        #if DISABLE_ISH_RUNTIME
+        guard let server = servers.first(where: { $0.id == serverId }),
+              server.isHTTP && !server.isSTDIO else {
+            return
+        }
+        #endif
         let defaultEnabled = servers.first(where: { $0.id == serverId })?.enabled ?? true
         if enabled == defaultEnabled {
             dbDeleteSessionOverride(sessionId: sessionId, serverId: serverId)
@@ -605,6 +639,36 @@ final class MCPStore: ObservableObject {
     /// name as tiebreak. Note is truncated to the same cap as Skill descriptions
     /// (200 chars). [T-mcp-review-fixes-ios] Unified with Android on createdAt-desc.
     func systemPromptSnippet(for sessionId: String) -> String? {
+        #if DISABLE_ISH_RUNTIME
+        let enabled = servers.filter {
+            $0.isHTTP && !$0.isSTDIO && isEnabledForSession($0.id, sessionId: sessionId)
+        }
+        guard !enabled.isEmpty else { return nil }
+
+        let selected = enabled.sorted { a, b in
+            let ca = a.createdAt ?? 0, cb = b.createdAt ?? 0
+            if ca != cb { return ca > cb }
+            return a.id.localizedCaseInsensitiveCompare(b.id) == .orderedAscending
+        }.prefix(Self.maxMetadataCount)
+        let maxNoteLength = 200
+
+        var lines = "Available HTTP MCP Servers (use `mcp_list_tools` and `mcp_call_tool` to discover and invoke tools):\n"
+        for s in selected {
+            var note = s.note ?? ""
+            if note.count > maxNoteLength {
+                note = String(note.prefix(maxNoteLength)) + "…"
+            }
+            if note.isEmpty {
+                lines += "- \(s.id)\n"
+            } else {
+                lines += "- \(s.id): \(note)\n"
+            }
+        }
+        lines += "\nTo use: call `mcp_list_tools` with `server` to inspect available tools and their JSON input schemas,\n"
+        lines += "then call `mcp_call_tool` with `server`, `tool`, and a JSON `arguments` object to invoke."
+        lines += "\nOnly HTTP/HTTPS MCP servers run directly on this device; local STDIO MCP servers are only available via a DSH desktop remote session."
+        return lines
+        #else
         let enabled = servers.filter { isEnabledForSession($0.id, sessionId: sessionId) }
         guard !enabled.isEmpty else { return nil }
 
@@ -636,11 +700,12 @@ final class MCPStore: ObservableObject {
         // not localized (this is prompt text, never shown in the UI).
         lines += "\nWhen adding or modifying an MCP server config (via minis-mcp-cli add / the UI), use $$VARNAME in env/headers/url values as a placeholder resolved at runtime from the system/App environment variables — do not hardcode secrets; reference an existing App environment variable as $$NAME."
         return lines
+        #endif
     }
 
-    // MARK: - Tools refresh (native → in-guest CLI) [T-mcp-tools-refresh]
+    // MARK: - Tools refresh [T-mcp-tools-refresh]
 
-    /// One tool row from `minis-mcp-cli tools --refresh`.
+    /// One tool row returned by live tool refresh.
     struct MCPToolInfo: Identifiable, Hashable {
         var id: String { name }
         let name: String
@@ -661,12 +726,20 @@ final class MCPStore: ObservableObject {
         }
     }
 
-    /// Force-reconnect + re-list a server's tools via the in-guest CLI
-    /// (`minis-mcp-cli refresh <name>`), so tools the remote added after the
-    /// last connect show up without restarting anything. The synthetic
-    /// sessionId gives the coordinator a mount context; the static mount layer
-    /// it initializes includes /var/minis/mcp-servers.
+    /// Force-reconnect + re-list a server's tools so tools the remote added
+    /// after the last connect show up without restarting anything.
     func refreshTools(server: String) async throws -> [MCPToolInfo] {
+        #if DISABLE_ISH_RUNTIME
+        if let config = servers.first(where: { $0.id == server }), (config.isSTDIO || !config.isHTTP) {
+            throw ToolsRefreshError.cliFailed(AppLocalized("仅桌面端 / DSH 支持，本机仅支持 HTTP MCP"))
+        }
+        do {
+            let schemas = try await MCPClientManager.shared.listTools(server: server, refresh: true)
+            return schemas.map { MCPToolInfo(name: $0.name, description: $0.description) }
+        } catch {
+            throw ToolsRefreshError.cliFailed(error.localizedDescription)
+        }
+        #else
         guard ISHKernel.shared.isBooted else { throw ToolsRefreshError.kernelNotBooted }
         // Shell-quote the name defensively (names are also file keys, but a
         // space or quote must not break the command line).
@@ -695,6 +768,7 @@ final class MCPStore: ObservableObject {
             }
         }
         throw ToolsRefreshError.cliFailed(AppLocalized("Unexpected CLI output (no JSON result). Check the server's connectivity."))
+        #endif
     }
 
     // MARK: - iCloud sync (per-server MCPServerItem records) [T-mcp-per-server-sync]
@@ -840,6 +914,9 @@ final class MCPStore: ObservableObject {
         var fp = Self.loadFingerprints()
         fp[name] = Self.semanticFingerprint(incoming)
         Self.saveFingerprints(fp)
+        #if DISABLE_ISH_RUNTIME
+        Task { await MCPClientManager.shared.invalidate(server: name) }
+        #endif
         AppLogger(category: "MCPStore").info("[Sync] applied MCPServerItem '\(name)' remoteUpdatedAt=\(remoteUpdatedAt)")
     }
 
@@ -852,6 +929,9 @@ final class MCPStore: ObservableObject {
         var fp = Self.loadFingerprints()
         fp.removeValue(forKey: name)
         Self.saveFingerprints(fp)
+        #if DISABLE_ISH_RUNTIME
+        Task { await MCPClientManager.shared.invalidate(server: name) }
+        #endif
         AppLogger(category: "MCPStore").info("[Sync] applied MCPServerItem deletion '\(name)'")
     }
 

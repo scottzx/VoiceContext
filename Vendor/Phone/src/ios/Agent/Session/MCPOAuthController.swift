@@ -206,17 +206,99 @@ final class MCPOAuthController: NSObject, ObservableObject {
         tokens(server: server) != nil
     }
 
-    /// Sign out: drop Keychain tokens + the guest bridge file. Client secret is
+    /// Sign out: drop Keychain tokens + any legacy guest bridge file. Client secret is
     /// kept (it's configuration, not a session).
     static func signOut(server: String) {
         keychainDelete(account: "\(server)#tokens")
         try? FileManager.default.removeItem(at: bridgeFileURL(server: server))
+        #if DISABLE_ISH_RUNTIME
+        Task { await MCPClientManager.shared.invalidate(server: server) }
+        #endif
     }
 
     /// Full cleanup on server delete: secret + tokens + bridge file.
     static func purge(server: String) {
         keychainDelete(account: "\(server)#secret")
         signOut(server: server)
+    }
+
+    /// Returns a valid Bearer access token for `server` directly from the local Keychain,
+    /// automatically performing a `refresh_token` grant over `URLSession` when expired
+    /// (within 60s skew) or when `forceRefresh == true`.
+    /// Returns `nil` when the server has never been authorized yet.
+    static func validAccessToken(
+        for server: String,
+        oauth: MCPOAuthConfig,
+        forceRefresh: Bool = false
+    ) async throws -> String? {
+        guard let stored = tokens(server: server), !stored.accessToken.isEmpty else {
+            return nil
+        }
+
+        let isExpired = stored.expiresAt > 0 && Date().timeIntervalSince1970 > (stored.expiresAt - 60)
+        if !forceRefresh && !isExpired {
+            return stored.accessToken
+        }
+
+        guard let refreshToken = stored.refreshToken, !refreshToken.isEmpty else {
+            throw OAuthError.exchangeFailed(
+                AppLocalized("OAuth token expired and no refresh token is available.")
+            )
+        }
+        guard let tokenURL = URL(string: oauth.tokenEndpoint),
+              let scheme = tokenURL.scheme?.lowercased(),
+              (scheme == "http" || scheme == "https"),
+              !oauth.clientId.trimmingCharacters(in: .whitespaces).isEmpty else {
+            throw OAuthError.badConfig(AppLocalized("OAuth token endpoint or Client ID is invalid."))
+        }
+
+        var form: [String: String] = [
+            "grant_type": "refresh_token",
+            "refresh_token": refreshToken,
+            "client_id": oauth.clientId,
+        ]
+        if let secret = clientSecret(server: server), !secret.isEmpty {
+            form["client_secret"] = secret
+        }
+        if let resource = resourceURI(server: server) {
+            form["resource"] = resource
+        }
+
+        var req = URLRequest(url: tokenURL, timeoutInterval: 30)
+        req.httpMethod = "POST"
+        req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        req.httpBody = form.map { "\($0.key)=\(Self.formEncode($0.value))" }
+            .joined(separator: "&").data(using: .utf8)
+
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        guard let http = resp as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+            let status = (resp as? HTTPURLResponse)?.statusCode ?? -1
+            let body = String(data: data, encoding: .utf8)?.prefix(200) ?? ""
+            AppLogger(category: "MCPOAuth").error("[Refresh] '\(server)' failed HTTP \(status)")
+            throw OAuthError.exchangeFailed(
+                AppLocalized("OAuth token refresh failed (HTTP \(status)): \(String(body))")
+            )
+        }
+        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let newAccess = obj["access_token"] as? String,
+              !newAccess.isEmpty else {
+            throw OAuthError.exchangeFailed(AppLocalized("Token refresh response contained no access_token."))
+        }
+
+        let expiresIn = (obj["expires_in"] as? NSNumber)?.doubleValue ?? 0
+        let updated = StoredTokens(
+            accessToken: newAccess,
+            refreshToken: (obj["refresh_token"] as? String) ?? stored.refreshToken,
+            expiresAt: expiresIn > 0 ? Date().timeIntervalSince1970 + expiresIn : stored.expiresAt
+        )
+        if let encoded = try? JSONEncoder().encode(updated) {
+            keychainSet(encoded, account: "\(server)#tokens")
+        }
+        #if !DISABLE_ISH_RUNTIME
+        try? materializeBridge(server: server, oauth: oauth, tokens: updated)
+        #endif
+        AppLogger(category: "MCPOAuth").info("[Refresh] '\(server)' OK (expiresIn=\(Int(expiresIn))s)")
+        return newAccess
     }
 
     // MARK: - RFC 8707 resource indicator [T-mcp-oauth-resource]
@@ -262,6 +344,12 @@ final class MCPOAuthController: NSObject, ObservableObject {
     /// directory can shadow. Everything on the host side looks fine; the guest
     /// simply never finds a token and reports "not authorized" forever.
     private static func materializeBridge(server: String, oauth: MCPOAuthConfig, tokens: StoredTokens) throws {
+        #if DISABLE_ISH_RUNTIME
+        // Pure-Swift MCPHTTPTransport reads tokens directly from Keychain;
+        // never write plaintext guest bridge files when iSH is disabled.
+        Task { await MCPClientManager.shared.invalidate(server: server) }
+        return
+        #else
         var obj: [String: Any] = [
             "access_token": tokens.accessToken,
             "expires_at": Int(tokens.expiresAt),
@@ -327,8 +415,10 @@ final class MCPOAuthController: NSObject, ObservableObject {
             )
         }
         log.info("[Bridge] materialized + verified for '\(server)' (expiresAt=\(Int(tokens.expiresAt)))")
+        #endif
     }
 
+    #if !DISABLE_ISH_RUNTIME
     /// [T-mcp-bridge-guest-verify] Why the guest cannot read the bridge file at
     /// `guestDir` (the host location of `/var/minis/mcp-servers`), or nil when
     /// it can. lstat, not stat: a guest-made real directory at that path is
@@ -363,6 +453,7 @@ final class MCPOAuthController: NSObject, ObservableObject {
         }
         return nil
     }
+    #endif
 
     // MARK: - PKCE Authorization Code flow
 
@@ -573,6 +664,11 @@ final class MCPOAuthController: NSObject, ObservableObject {
     /// Re-materialize the bridge (e.g. after the user edits the client secret
     /// while already authorized, so the guest sees the new refresh material).
     static func refreshBridgeIfAuthorized(server: String, oauth: MCPOAuthConfig) {
+        #if DISABLE_ISH_RUNTIME
+        // Pure-Swift MCPHTTPTransport reads credentials directly from Keychain;
+        // invalidate any cached transport so updated credentials apply immediately.
+        Task { await MCPClientManager.shared.invalidate(server: server) }
+        #else
         guard let t = tokens(server: server) else { return }
         // [issue #380] Best-effort: this runs on a settings edit, not on an
         // authorization, so there is no result to report and nothing to abort.
@@ -584,6 +680,7 @@ final class MCPOAuthController: NSObject, ObservableObject {
         } catch {
             AppLogger(category: "MCPOAuth").error("[Bridge] refresh for '\(server)' failed: \(error.localizedDescription)")
         }
+        #endif
     }
 
     // MARK: - Helpers

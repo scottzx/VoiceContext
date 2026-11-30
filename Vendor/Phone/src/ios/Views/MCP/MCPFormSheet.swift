@@ -85,7 +85,15 @@ struct MCPFormSheet: View {
 
     private var isEditing: Bool { server != nil }
 
-    private var canSave: Bool {
+    #if DISABLE_ISH_RUNTIME
+    private var isReadOnlySTDIO: Bool { server?.isSTDIO == true }
+    private var selectableTransports: [Transport] { [.http, .sse] }
+    #else
+    private var isReadOnlySTDIO: Bool { false }
+    private var selectableTransports: [Transport] { Transport.allCases }
+    #endif
+
+    private var canExport: Bool {
         guard !name.trimmingCharacters(in: .whitespaces).isEmpty else { return false }
         switch transport {
         case .http, .sse: return !url.trimmingCharacters(in: .whitespaces).isEmpty
@@ -93,23 +101,53 @@ struct MCPFormSheet: View {
         }
     }
 
+    private var canSave: Bool {
+        guard !isReadOnlySTDIO else { return false }
+        #if DISABLE_ISH_RUNTIME
+        guard transport != .stdio else { return false }
+        #endif
+        return canExport
+    }
+
     var body: some View {
         NavigationStack {
             Form {
+                if isReadOnlySTDIO {
+                    Section {
+                        Label {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(AppLocalized("仅桌面端 / DSH 支持，本机仅支持 HTTP MCP"))
+                                    .font(.subheadline.weight(.medium))
+                                Text(AppLocalized("该 STDIO 配置已保留用于跨设备同步，本机以只读方式展示且不会启用。"))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        } icon: {
+                            Image(systemName: "desktopcomputer")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+
                 Section {
                     TextField(AppLocalized("Server name"), text: $name)
                         .disabled(isEditing)   // id is the key; renaming = delete+add
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
-                    Picker(AppLocalized("Transport"), selection: $transport) {
-                        ForEach(Transport.allCases) { t in
-                            Text(t.rawValue).tag(t)
+                    if isReadOnlySTDIO {
+                        LabeledContent(AppLocalized("Transport"), value: "STDIO")
+                    } else {
+                        Picker(AppLocalized("Transport"), selection: $transport) {
+                            ForEach(selectableTransports) { t in
+                                Text(t.rawValue).tag(t)
+                            }
                         }
                     }
                 }
 
                 if transport == .stdio {
                     stdioSection
+                        .disabled(isReadOnlySTDIO)
                 } else {
                     httpSection
                 }
@@ -117,6 +155,7 @@ struct MCPFormSheet: View {
                 Section(AppLocalized("Note (shown to the agent)")) {
                     TextField(AppLocalized("Optional description"), text: $note, axis: .vertical)
                         .lineLimit(1...4)
+                        .disabled(isReadOnlySTDIO)
                 }
             }
             .navigationTitle(Text(isEditing ? "Edit Server" : "Add Server"))
@@ -144,22 +183,24 @@ struct MCPFormSheet: View {
                     } label: {
                         Image(systemName: "ellipsis.circle")
                     }
-                    .disabled(!canSave)   // need a name + a transport to export anything
+                    .disabled(!canExport)   // need a name + a transport to export anything
                 }
             }
             // Full-width primary Save pinned to the bottom, above the keyboard.
             .safeAreaInset(edge: .bottom) {
-                Button(action: save) {
-                    Text("Save")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
+                if !isReadOnlySTDIO {
+                    Button(action: save) {
+                        Text("Save")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .disabled(!canSave)
+                    .padding(.horizontal)
+                    .padding(.vertical, 12)
+                    .background(.bar)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .disabled(!canSave)
-                .padding(.horizontal)
-                .padding(.vertical, 12)
-                .background(.bar)
             }
             // Self-dismissing "Copied" capsule, mirroring FileBrowserView.
             .overlay(alignment: .bottom) {

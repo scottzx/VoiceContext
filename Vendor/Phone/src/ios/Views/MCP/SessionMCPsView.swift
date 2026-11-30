@@ -101,6 +101,11 @@ struct SessionMCPsView: View {
                 } else {
                     Section {
                         ForEach(filteredServers) { server in
+                            #if DISABLE_ISH_RUNTIME
+                            let isUnsupportedLocalSTDIO = server.isSTDIO || !server.isHTTP
+                            #else
+                            let isUnsupportedLocalSTDIO = false
+                            #endif
                             // [T-session-mcp-detail] A tap opens the read-only
                             // detail; the toggle keeps its own tap target.
                             NavigationLink {
@@ -108,8 +113,14 @@ struct SessionMCPsView: View {
                             } label: {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(server.id).font(.body)
-                                        if let note = server.note, !note.isEmpty {
+                                        Text(server.id)
+                                            .font(.body)
+                                            .foregroundStyle(isUnsupportedLocalSTDIO ? .secondary : .primary)
+                                        if isUnsupportedLocalSTDIO {
+                                            Label(AppLocalized("仅桌面端 / DSH 支持，本机仅支持 HTTP MCP"), systemImage: "desktopcomputer")
+                                                .font(.caption2)
+                                                .foregroundStyle(.secondary)
+                                        } else if let note = server.note, !note.isEmpty {
                                             Text(note)
                                                 .font(.caption)
                                                 .foregroundStyle(.secondary)
@@ -117,16 +128,26 @@ struct SessionMCPsView: View {
                                         }
                                     }
                                     Spacer()
-                                    Toggle("", isOn: Binding(
-                                        get: { isEnabled(server) },
-                                        set: { setOverride(server, $0) }
-                                    ))
-                                    .labelsHidden()
+                                    if isUnsupportedLocalSTDIO {
+                                        Toggle("", isOn: .constant(false))
+                                            .labelsHidden()
+                                            .disabled(true)
+                                    } else {
+                                        Toggle("", isOn: Binding(
+                                            get: { isEnabled(server) },
+                                            set: { setOverride(server, $0) }
+                                        ))
+                                        .labelsHidden()
+                                    }
                                 }
                             }
                         }
                     } header: {
+                        #if DISABLE_ISH_RUNTIME
+                        let scope = filteredServers.filter { $0.isHTTP && !$0.isSTDIO }
+                        #else
                         let scope = filteredServers
+                        #endif
                         SessionBulkToggleHeader(
                             availability: SessionBulkToggleRules.availability(scope.map { isEnabled($0) })
                         ) { applyToAll(scope, enabled: $0) }
@@ -192,6 +213,24 @@ private struct SessionMCPDetailView: View {
         let headerNames = MCPServerDetailRules.secretNames(server.headers)
         let envNames = MCPServerDetailRules.secretNames(server.env)
         List {
+            #if DISABLE_ISH_RUNTIME
+            if server.isSTDIO || !server.isHTTP {
+                Section {
+                    Label {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(AppLocalized("仅桌面端 / DSH 支持，本机仅支持 HTTP MCP"))
+                                .font(.subheadline.weight(.medium))
+                            Text(AppLocalized("该 STDIO 配置仅保留用于跨设备同步，无法在本机启用。"))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: "desktopcomputer")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            #endif
             Section {
                 LabeledContent(AppLocalized("Transport"),
                                value: MCPServerDetailRules.transportLabel(isSTDIO: server.isSTDIO))
