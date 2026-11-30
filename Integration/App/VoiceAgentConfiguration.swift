@@ -48,6 +48,7 @@ enum VoiceAgentConfiguration {
                 additionalTools: meeting ? [MeetingAppleTool.definition] : [MeetingAppleTool.definition, StoryPlayerTool.definition],
                 replyDelivery: reply, allowsLiteMode: false, allowsAutomaticSpeech: false,
                 headless: true, requiresIdle: true, requiresNoticeReplyBinding: true,
+                bindsTypedTurnReply: !meeting,
                 requiresNavigationBinding: !meeting, restoresSourceOnLoad: true,
                 executionGeneration: meeting ? nil : executionGeneration,
                 prompt: { agentID, memoryEnabled, noticeDriven in

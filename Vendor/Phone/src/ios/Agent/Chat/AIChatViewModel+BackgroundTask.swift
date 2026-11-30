@@ -115,7 +115,7 @@ extension AIChatViewModel {
             // this branch it suspends the loop and kills the in-flight command
             // mid-recording. Deliberately its own branch so the expiry decision
             // above stays as the upstream wrote it.
-            if XiaolanVoiceController.shared.isCapturingVoice {
+            if keepAlive.isVoiceCaptureBackgroundActive {
                 logger.info("[Background] Finite task expiring during voice capture — re-arming, NOT cancelling")
                 let expiringId = self.backgroundTaskID
                 self.backgroundTaskID = .invalid

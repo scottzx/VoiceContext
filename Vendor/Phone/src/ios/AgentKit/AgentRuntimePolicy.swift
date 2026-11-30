@@ -24,6 +24,7 @@ struct AgentRuntimePolicy {
     var headless = false
     var requiresIdle = false
     var requiresNoticeReplyBinding = false
+    var bindsTypedTurnReply = false
     var requiresNavigationBinding = false
     var restoresSourceOnLoad = false
     var allowsItemPresentation = true

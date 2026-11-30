@@ -545,10 +545,10 @@ extension AIChatViewModel {
             defer { SessionConcurrencyManager.shared.release(slotLease) }
 
             #if VOICE_AGENT_FUSION
-            // [VOICE_AGENT_FUSION] A typed turn in a Xiaolan voice session (voice
-            // paused or off) gets its own reply request, so answer_user and
+            // [VOICE_AGENT_FUSION] A typed turn in a policy-configured voice session
+            // (voice paused or off) gets its own reply request, so answer_user and
             // apple_native work. Voice turns arrive already bound and are skipped.
-            let typedReplyID = self.sessionSource == "xiaolan_voice"
+            let typedReplyID = self.runtimePolicy.bindsTypedTurnReply
                 ? MeetingAnswerUserTool.bindTypedTurn(sessionID: sid) : nil
             #endif
 

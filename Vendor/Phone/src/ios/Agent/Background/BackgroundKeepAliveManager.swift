@@ -105,14 +105,19 @@ final class BackgroundKeepAliveManager: NSObject, ObservableObject, CLLocationMa
         enhancedBackgroundEnabled && backgroundSpeakEnabled
     }
 
+    /// True when the fusion voice controller is actively capturing audio in the background.
+    var isVoiceCaptureBackgroundActive: Bool {
+        #if VOICE_AGENT_FUSION
+        XiaolanVoiceController.shared.isCapturingVoice
+        #else
+        false
+        #endif
+    }
+
     /// Active voice capture also supplies the background audio execution mode.
     /// A reserved but paused microphone does not keep the process running.
     var canContinueBackgroundExecution: Bool {
-        #if VOICE_AGENT_FUSION
-        enhancedBackgroundEffective || XiaolanVoiceController.shared.isCapturingVoice
-        #else
-        enhancedBackgroundEffective
-        #endif
+        enhancedBackgroundEffective || isVoiceCaptureBackgroundActive
     }
 
     /// When enabled, posts local notifications when agent tasks start and complete.
