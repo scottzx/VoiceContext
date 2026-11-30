@@ -12,7 +12,9 @@
 #import <HealthKit/HealthKit.h>
 #import <UIKit/UIKit.h>
 #import "NativeOffloadUtils.h"
+#if !DISABLE_ISH_RUNTIME
 #include "kernel/native_offload.h"
+#endif
 #include <unistd.h>
 #include <pthread.h>
 
@@ -4322,6 +4324,11 @@ static int healthkit_handler(int argc, char **argv,
     return NOFF_EXIT_INVALID_ARGS;
 }
 
+int healthkit_offload_execute_direct_io(int argc, char **argv, int stdin_fd, int stdout_fd, int stderr_fd) {
+    return healthkit_handler(argc, argv, stdin_fd, stdout_fd, stderr_fd);
+}
+
+#if !DISABLE_ISH_RUNTIME
 void healthkit_offload_register(void) {
     int err = native_offload_add_handler("apple-healthkit", healthkit_handler);
     if (err == 0) {
@@ -4331,3 +4338,4 @@ void healthkit_offload_register(void) {
         NSLog(@"NativeOffloads: failed to register apple-healthkit handler (err=%d)", err);
     }
 }
+#endif

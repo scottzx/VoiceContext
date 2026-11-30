@@ -10,7 +10,9 @@
 #import <NaturalLanguage/NaturalLanguage.h>
 #import <UIKit/UIKit.h>
 #import "NativeOffloadUtils.h"
+#if !DISABLE_ISH_RUNTIME
 #include "kernel/native_offload.h"
+#endif
 #include <unistd.h>
 
 static NSString *const TOOL_NAME = @"apple-nlp";
@@ -504,6 +506,11 @@ static int nlp_handler(int argc, char **argv,
 
 // ── Registration ──
 
+int nlp_offload_execute_direct_io(int argc, char **argv, int stdin_fd, int stdout_fd, int stderr_fd) {
+    return nlp_handler(argc, argv, stdin_fd, stdout_fd, stderr_fd);
+}
+
+#if !DISABLE_ISH_RUNTIME
 void nlp_offload_register(void) {
     int err = native_offload_add_handler("apple-nlp", nlp_handler);
     if (err == 0) {
@@ -513,3 +520,4 @@ void nlp_offload_register(void) {
         NSLog(@"NativeOffloads: failed to register apple-nlp handler (err=%d)", err);
     }
 }
+#endif

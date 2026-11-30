@@ -10,7 +10,9 @@
 #import <AVFoundation/AVFoundation.h>
 #import <UIKit/UIKit.h>
 #import "NativeOffloadUtils.h"
+#if !DISABLE_ISH_RUNTIME
 #include "kernel/native_offload.h"
+#endif
 #include <unistd.h>
 
 #import "Minis-Swift.h"
@@ -63,7 +65,7 @@ static int cmd_play(int argc, char **argv, int stdout_fd, int stderr_fd, BOOL co
     // argv paths are already translated to host paths by native_offload_exec,
     // but we also handle guest paths that start with / for robustness.
     NSString *hostPath = nil;
-    if ([guestPath hasPrefix:@"/var/minis/"] || [guestPath hasPrefix:@"/home/"] || [guestPath hasPrefix:@"/tmp/"]) {
+    if ([guestPath hasPrefix:@"/var/minis/"] || [guestPath hasPrefix:@"minis://"] || [guestPath hasPrefix:@"/home/"] || [guestPath hasPrefix:@"/tmp/"]) {
         hostPath = noff_resolve_host_path(guestPath);
     } else {
         hostPath = guestPath;
@@ -315,6 +317,11 @@ static int player_handler(int argc, char **argv,
 
 // ── Registration ──
 
+int player_offload_execute_direct_io(int argc, char **argv, int stdin_fd, int stdout_fd, int stderr_fd) {
+    return player_handler(argc, argv, stdin_fd, stdout_fd, stderr_fd);
+}
+
+#if !DISABLE_ISH_RUNTIME
 void player_offload_register(void) {
     int err = native_offload_add_handler("apple-player", player_handler);
     if (err == 0) {
@@ -324,3 +331,4 @@ void player_offload_register(void) {
         NSLog(@"NativeOffloads: failed to register apple-player handler (err=%d)", err);
     }
 }
+#endif

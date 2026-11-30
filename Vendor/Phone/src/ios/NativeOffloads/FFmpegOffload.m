@@ -9,6 +9,7 @@
 //
 
 #import <Foundation/Foundation.h>
+#import "NativeOffloadUtils.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,7 +19,9 @@
 #include <math.h>
 #include <stdatomic.h>
 #include <stdbool.h>
+#if !DISABLE_ISH_RUNTIME
 #include "kernel/native_offload.h"
+#endif
 #include <FFmpeg/FFmpeg.h>
 
 // ── Thread-local stdio redirection (defined in fftools_stdio_redirect.c,
@@ -283,6 +286,7 @@ static void *ffmpeg_thread_func(void *arg) {
     return NULL;
 }
 
+#if !DISABLE_ISH_RUNTIME
 /// [T-ish-offload-signal-forward] Abort callback registered with the offload
 /// layer. Called from the SIGNALLING thread while ffmpeg is still running, so
 /// it must not touch anything the ffmpeg thread owns — it only sets a flag the
@@ -292,6 +296,7 @@ static bool ffmpeg_abort_requested(int sig) {
     NSLog(@"[FFmpegOffload] abort requested by signal %d — will stop waiting for ffmpeg_main()", sig);
     return true;
 }
+#endif
 
 static int ffmpeg_handler(int argc, char **argv,
                           int stdin_fd, int stdout_fd, int stderr_fd) {
@@ -497,6 +502,35 @@ static int ffmpeg_handler(int argc, char **argv,
     return ret;
 }
 
+int ffmpeg_offload_execute_direct_io(int argc, char **argv, int stdin_fd, int stdout_fd, int stderr_fd) {
+    if (argc <= 0 || argv == NULL) return 1;
+    // ffmpeg_handler mutates/frees argv entries via rewrite_argv_for_videotoolbox;
+    // pass a fresh heap-owned copy and translate /var/minis/ & minis:// tokens.
+    char **copy = calloc((size_t)argc + 1, sizeof(char *));
+    if (copy == NULL) return 1;
+    for (int i = 0; i < argc; i++) {
+        const char *raw = argv[i] ? argv[i] : "";
+        if (i > 0) {
+            NSString *token = [NSString stringWithUTF8String:raw];
+            if ([token hasPrefix:@"/var/minis/"] || [token hasPrefix:@"minis://"]) {
+                NSString *resolved = noff_resolve_host_path(token);
+                if (resolved.length > 0) {
+                    copy[i] = strdup(resolved.UTF8String);
+                    continue;
+                }
+            }
+        }
+        copy[i] = strdup(raw);
+    }
+    int ret = ffmpeg_handler(argc, copy, stdin_fd, stdout_fd, stderr_fd);
+    for (int i = 0; copy[i] != NULL; i++) {
+        free(copy[i]);
+    }
+    free(copy);
+    return ret;
+}
+
+#if !DISABLE_ISH_RUNTIME
 void ffmpeg_offload_register(void) {
     int err = native_offload_add_handler("ffmpeg", ffmpeg_handler);
     if (err == 0) {
@@ -512,3 +546,4 @@ void ffmpeg_offload_register(void) {
         NSLog(@"NativeOffloads: failed to register ffmpeg handler (err=%d)", err);
     }
 }
+#endif

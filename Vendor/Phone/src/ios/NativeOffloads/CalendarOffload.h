@@ -11,7 +11,9 @@
 #import <Foundation/Foundation.h>
 
 /// Register the apple-calendar native handler.
+#if !DISABLE_ISH_RUNTIME
 void calendar_offload_register(void);
+#endif
 
 /// Invoke the same native handler without launching a guest task.
 int calendar_offload_execute_direct(int argc, char **argv, int stdout_fd, int stderr_fd);

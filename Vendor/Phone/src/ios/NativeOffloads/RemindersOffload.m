@@ -10,7 +10,9 @@
 #import <Foundation/Foundation.h>
 #import "NativeOffloadUtils.h"
 #import "CalendarOffload.h"
+#if !DISABLE_ISH_RUNTIME
 #include "kernel/native_offload.h"
+#endif
 
 static NSString *const TOOL_NAME = @"apple-reminders";
 
@@ -218,6 +220,7 @@ int reminders_offload_execute_direct(int argc, char **argv, int stdout_fd, int s
     return reminders_handler(argc, argv, -1, stdout_fd, stderr_fd);
 }
 
+#if !DISABLE_ISH_RUNTIME
 void reminders_offload_register(void) {
     int err = native_offload_add_handler("apple-reminders", reminders_handler);
     if (err == 0) {
@@ -227,3 +230,4 @@ void reminders_offload_register(void) {
         NSLog(@"NativeOffloads: failed to register apple-reminders handler (err=%d)", err);
     }
 }
+#endif

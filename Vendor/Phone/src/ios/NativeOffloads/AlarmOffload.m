@@ -12,7 +12,9 @@
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 #import "NativeOffloadUtils.h"
+#if !DISABLE_ISH_RUNTIME
 #include "kernel/native_offload.h"
+#endif
 #include <unistd.h>
 #include <dlfcn.h>
 
@@ -559,6 +561,11 @@ static int alarm_handler(int argc, char **argv,
     return NOFF_EXIT_INVALID_ARGS;
 }
 
+int alarm_offload_execute_direct_io(int argc, char **argv, int stdin_fd, int stdout_fd, int stderr_fd) {
+    return alarm_handler(argc, argv, stdin_fd, stdout_fd, stderr_fd);
+}
+
+#if !DISABLE_ISH_RUNTIME
 void alarm_offload_register(void) {
     int err = native_offload_add_handler("apple-alarm", alarm_handler);
     if (err == 0) {
@@ -568,3 +575,4 @@ void alarm_offload_register(void) {
         NSLog(@"NativeOffloads: failed to register apple-alarm handler (err=%d)", err);
     }
 }
+#endif

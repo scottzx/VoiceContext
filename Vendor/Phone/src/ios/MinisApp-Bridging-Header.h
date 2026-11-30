@@ -39,6 +39,7 @@
 #import "AlarmOffload.h"
 #if VOICE_AGENT_FUSION
 #import "../../../../Integration/NativeOffloads/MeetingAppleNativeBridge.h"
+#import "../../../../Integration/NativeOffloads/NativeOffloadDirectRegistry.h"
 #endif
 
 // Auto Touch (debug-only simulated touch/scroll/input)

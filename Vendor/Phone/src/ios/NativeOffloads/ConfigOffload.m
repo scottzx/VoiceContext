@@ -13,7 +13,9 @@
 
 #import <Foundation/Foundation.h>
 #import "NativeOffloadUtils.h"
+#if !DISABLE_ISH_RUNTIME
 #include "kernel/native_offload.h"
+#endif
 
 #if __has_include("Minis-Swift.h")
 #import "Minis-Swift.h"
@@ -457,6 +459,11 @@ static int config_handler(int argc, char **argv,
     return NOFF_EXIT_INVALID_ARGS;
 }
 
+int config_offload_execute_direct_io(int argc, char **argv, int stdin_fd, int stdout_fd, int stderr_fd) {
+    return config_handler(argc, argv, stdin_fd, stdout_fd, stderr_fd);
+}
+
+#if !DISABLE_ISH_RUNTIME
 void config_offload_register(void) {
     int err = native_offload_add_handler("minis-config", config_handler);
     if (err == 0) {
@@ -466,3 +473,4 @@ void config_offload_register(void) {
         NSLog(@"NativeOffloads: failed to register minis-config handler (err=%d)", err);
     }
 }
+#endif

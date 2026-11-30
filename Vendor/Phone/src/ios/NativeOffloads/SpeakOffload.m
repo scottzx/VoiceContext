@@ -10,7 +10,9 @@
 #import <AVFoundation/AVFoundation.h>
 #import <UIKit/UIKit.h>
 #import "NativeOffloadUtils.h"
+#if !DISABLE_ISH_RUNTIME
 #include "kernel/native_offload.h"
+#endif
 #include <unistd.h>
 
 static NSString *const TOOL_NAME = @"apple-speak";
@@ -382,6 +384,11 @@ static int speak_handler(int argc, char **argv,
 
 // ── Registration ──
 
+int speak_offload_execute_direct_io(int argc, char **argv, int stdin_fd, int stdout_fd, int stderr_fd) {
+    return speak_handler(argc, argv, stdin_fd, stdout_fd, stderr_fd);
+}
+
+#if !DISABLE_ISH_RUNTIME
 void speak_offload_register(void) {
     int err = native_offload_add_handler("apple-speak", speak_handler);
     if (err == 0) {
@@ -391,3 +398,4 @@ void speak_offload_register(void) {
         NSLog(@"NativeOffloads: failed to register apple-speak handler (err=%d)", err);
     }
 }
+#endif

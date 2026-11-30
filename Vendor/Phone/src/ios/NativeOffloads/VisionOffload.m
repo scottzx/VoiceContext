@@ -10,7 +10,9 @@
 #import <Vision/Vision.h>
 #import <UIKit/UIKit.h>
 #import "NativeOffloadUtils.h"
+#if !DISABLE_ISH_RUNTIME
 #include "kernel/native_offload.h"
+#endif
 #include <unistd.h>
 
 static NSString *const TOOL_NAME = @"apple-vision";
@@ -60,7 +62,16 @@ static NSString *const HELP_TEXT =
 // ── Image loading ──
 
 static CGImageRef load_image(NSString *path, NSInteger *outWidth, NSInteger *outHeight) {
-    UIImage *img = [UIImage imageWithContentsOfFile:path];
+    NSString *resolvedPath = path;
+#if DISABLE_ISH_RUNTIME
+    resolvedPath = noff_resolve_host_path(path) ?: path;
+#else
+    if ([path hasPrefix:@"/var/minis/"] || [path hasPrefix:@"minis://"]) {
+        NSString *mapped = noff_resolve_host_path(path);
+        if (mapped.length > 0) resolvedPath = mapped;
+    }
+#endif
+    UIImage *img = [UIImage imageWithContentsOfFile:resolvedPath];
     if (!img) return NULL;
     if (outWidth) *outWidth = (NSInteger)img.size.width;
     if (outHeight) *outHeight = (NSInteger)img.size.height;
@@ -786,6 +797,11 @@ static int vision_handler(int argc, char **argv,
     return NOFF_EXIT_SUCCESS;
 }
 
+int vision_offload_execute_direct_io(int argc, char **argv, int stdin_fd, int stdout_fd, int stderr_fd) {
+    return vision_handler(argc, argv, stdin_fd, stdout_fd, stderr_fd);
+}
+
+#if !DISABLE_ISH_RUNTIME
 void vision_offload_register(void) {
     int err = native_offload_add_handler("apple-vision", vision_handler);
     if (err == 0) {
@@ -795,3 +811,4 @@ void vision_offload_register(void) {
         NSLog(@"NativeOffloads: failed to register apple-vision handler (err=%d)", err);
     }
 }
+#endif

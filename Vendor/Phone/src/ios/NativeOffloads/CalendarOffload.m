@@ -12,7 +12,9 @@
 #import <CoreLocation/CoreLocation.h>
 #import "NativeOffloadUtils.h"
 #import "ReminderOffloadContract.h"
+#if !DISABLE_ISH_RUNTIME
 #include "kernel/native_offload.h"
+#endif
 #include <unistd.h>
 
 static NSString *const TOOL_NAME = @"apple-calendar";
@@ -2409,6 +2411,7 @@ int calendar_offload_execute_direct(int argc, char **argv, int stdout_fd, int st
     return calendar_handler(argc, argv, -1, stdout_fd, stderr_fd);
 }
 
+#if !DISABLE_ISH_RUNTIME
 void calendar_offload_register(void) {
     int err = native_offload_add_handler("apple-calendar", calendar_handler);
     if (err == 0) {
@@ -2418,3 +2421,4 @@ void calendar_offload_register(void) {
         NSLog(@"NativeOffloads: failed to register apple-calendar handler (err=%d)", err);
     }
 }
+#endif
