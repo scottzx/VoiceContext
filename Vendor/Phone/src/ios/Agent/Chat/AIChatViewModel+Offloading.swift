@@ -898,10 +898,26 @@ extension AIChatViewModel {
     /// Bind-mount a session's minis directories into iSH-visible /var/minis/.
     /// Delegates to ISHExecutionCoordinator for serialized mount management.
     func mountMinis(for sid: String) {
+        #if DISABLE_ISH_RUNTIME
+        let fm = FileManager.default
+        let dirs: [URL] = [
+            Self.minisOffloadsPersistentDir(for: sid),
+            Self.minisAttachmentsPersistentDir(for: sid),
+            Self.minisWorkspacePersistentDir(for: sid),
+            Self.minisBrowserPersistentDir(for: sid),
+            Self.minisMemoryPersistentDir,
+            Self.minisSkillsPersistentDir,
+            Self.minisSharedPersistentDir,
+        ]
+        for dir in dirs {
+            try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+        #else
         // Always ensure symlinks exist in data/ for the file browser,
         // even when the iSH kernel isn't booted yet.
         ensureMinisSymlinks(for: sid)
         Task { await ISHExecutionCoordinator.shared.mountForSession(sid) }
+        #endif
     }
 
     /// [T-ish-container-identity GH#99] One-shot per launch: detect an iOS
@@ -976,6 +992,7 @@ extension AIChatViewModel {
         return false
     }
 
+    #if !DISABLE_ISH_RUNTIME
     private func ensureMinisSymlinks(for sid: String) {
         let fm = FileManager.default
         let dataPath = RootfsManager.shared.dataPath
@@ -1090,6 +1107,7 @@ extension AIChatViewModel {
         // Ensure user-mounted external folders are symlinked too.
         Self.refreshMountedFolderSymlinks()
     }
+    #endif
 
     /// Create/refresh `/var/minis/mounts/<name>` symlinks for every entry in
     /// `MountedFoldersManager`. Removes stale symlinks whose mounts were deleted.
@@ -1113,6 +1131,9 @@ extension AIChatViewModel {
     /// So: snapshot the manager state on the main actor (cheap dictionary
     /// reads only), then do every filesystem touch on a detached task.
     nonisolated static func refreshMountedFolderSymlinks() {
+        #if DISABLE_ISH_RUNTIME
+        return
+        #else
         if Thread.isMainThread {
             let snapshot = MainActor.assumeIsolated { mountedFolderSymlinkSnapshot() }
             Task.detached(priority: .utility) {
@@ -1124,8 +1145,10 @@ extension AIChatViewModel {
                 performMountedFolderSymlinkRefresh(snapshot: snapshot)
             }
         }
+        #endif
     }
 
+    #if !DISABLE_ISH_RUNTIME
     /// One mount's desired symlink state, captured on the main actor.
     /// `target` is nil for entries that failed activation (stale bookmark,
     /// permission denied, contents unavailable) — those get their leftover
@@ -1208,6 +1231,7 @@ extension AIChatViewModel {
             )
         }
     }
+    #endif
 
     /// Save an attachment (image, media) to the session's persistent attachments directory.
     /// With bind mounts, writing to persistent storage is automatically visible to iSH.

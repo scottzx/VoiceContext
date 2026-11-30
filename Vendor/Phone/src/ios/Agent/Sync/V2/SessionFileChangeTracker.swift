@@ -268,6 +268,7 @@ actor SessionFileChangeTracker {
     }
 }
 
+#if !DISABLE_ISH_RUNTIME
 // MARK: - ISHKernel installation
 
 /// Install the iSH fakefs change handler that pumps events into the
@@ -344,6 +345,7 @@ fileprivate enum FakefsSkillPathCheck {
         return false
     }
 }
+#endif
 
 /// Marks "skills directory changed; rescan owed" and drains the flag
 /// at known-idle moments instead of on a fixed debounce timer. Keeps

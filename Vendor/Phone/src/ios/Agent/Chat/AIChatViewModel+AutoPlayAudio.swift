@@ -71,6 +71,13 @@ extension AIChatViewModel {
 
     /// Resolve minis:// URL to local file URL (standalone, no UI dependency).
     private static func resolveMinisFileURLForAutoPlay(url: URL) -> URL? {
+        #if DISABLE_ISH_RUNTIME
+        guard let resolved = WorkspacePathRouter.shared.hostURL(
+            forMinisURL: url.absoluteString,
+            sessionId: activeSessionId
+        ) else { return nil }
+        return FileManager.default.fileExists(atPath: resolved.path) ? resolved : nil
+        #else
         guard url.scheme == "minis", let host = url.host else { return nil }
         // Tolerate double-encoded links alongside single-encoded.
         // [T-fix-double-encoding]
@@ -116,6 +123,7 @@ extension AIChatViewModel {
         }
 
         return nil
+        #endif
     }
 
     /// Detect image MIME type from magic bytes; defaults to image/jpeg.

@@ -112,8 +112,28 @@ func resolveMinisFileURLForNativeText(url: URL) -> URL? {
                 return candidate
             }
         }
+    } else if host == "shared" {
+        for subPath in subPaths {
+            let candidate = AIChatViewModel.minisSharedPersistentDir.appendingPathComponent(subPath)
+            imgLogger.info("[MinisImage][Resolve] checking global shared path=\(candidate.path)")
+            if fm.fileExists(atPath: candidate.path) {
+                let size = (try? fm.attributesOfItem(atPath: candidate.path)[.size] as? Int64) ?? -1
+                imgLogger.info("[MinisImage][Resolve] FOUND global shared path=\(candidate.path) size=\(size)")
+                return candidate
+            }
+        }
     }
 
+    #if DISABLE_ISH_RUNTIME
+    if let routed = WorkspacePathRouter.shared.hostURL(
+        forMinisURL: url.absoluteString,
+        sessionId: AIChatViewModel.activeSessionId
+    ), fm.fileExists(atPath: routed.path) {
+        let size = (try? fm.attributesOfItem(atPath: routed.path)[.size] as? Int64) ?? -1
+        imgLogger.info("[MinisImage][Resolve] FOUND via WorkspacePathRouter path=\(routed.path) size=\(size)")
+        return routed
+    }
+    #else
     // [T-ios-minisurl-cross-session-isolation] DO NOT scan all session dirs.
     // This is the main image-render resolve path; the old "scan every session
     // and return the first same-named file" loop was the same P0 isolation
@@ -140,6 +160,7 @@ func resolveMinisFileURLForNativeText(url: URL) -> URL? {
             }
         }
     }
+    #endif
 
     imgLogger.warning("[MinisImage][Resolve] NOT FOUND in active session / global dirs url=\(url.absoluteString) host=\(host) subPaths=\(subPaths) (cross-session scan disabled for isolation)")
     return nil

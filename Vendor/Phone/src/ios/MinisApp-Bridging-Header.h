@@ -13,6 +13,7 @@
 // dependency-free path sanctioned by docs/backup-restore-design.md §5.2.
 #import <CommonCrypto/CommonKeyDerivation.h>
 
+#if !DISABLE_ISH_RUNTIME
 // iSH umbrella header (includes all necessary headers)
 #include "ish/ish.h"
 
@@ -24,6 +25,7 @@
 
 // ISH Shell Executor (pipe-based process execution)
 #import "ISHShellExecutor.h"
+#endif
 
 // Native Offloads (native offload handlers for iSH commands)
 #import "FFmpegOffload.h"

@@ -1,12 +1,24 @@
 #!/usr/bin/env python3
 """Generate the fusion project from both source projects, preserving their settings."""
 from pathlib import Path
+import argparse
 import copy
 import hashlib
 import json
+import os
 import plistlib
 import subprocess
 import xml.etree.ElementTree as ET
+
+parser = argparse.ArgumentParser(description='Generate the VoiceContextAgent fusion Xcode project.')
+parser.add_argument(
+    '--disable-ish',
+    action='store_true',
+    default=os.environ.get('VOICE_DISABLE_ISH', '').strip().lower() in ('1', 'true', 'yes'),
+    help='Strip iSH runtime sources/libs/resources and define DISABLE_ISH_RUNTIME (also enabled via VOICE_DISABLE_ISH=1).',
+)
+ARGS = parser.parse_args()
+DISABLE_ISH = ARGS.disable_ish
 
 ROOT = Path(__file__).resolve().parents[2]
 PHONE = ROOT / 'Vendor/Phone/src/ios'
@@ -203,10 +215,11 @@ for path,kind in [(ROOT/'Integration/Resources/Localizable.xcstrings','text.json
     if path.exists(): add(main,'PBXResourcesBuildPhase',ref(path,kind))
 # The iSH Linux runtime ships as locally built artifacts, so a missing rootfs
 # means the native dependency build never ran; fail before producing a broken app.
-for path,kind in [(ROOT/'Vendor/Phone/deps/resources/alpine-rootfs.zip','archive.zip'),
-                  (ROOT/'Vendor/Phone/deps/resources/RootfsPatch.bundle','wrapper.plug-in')]:
-    assert path.exists(), f'Missing native runtime artifact; run Vendor/Phone/deps/build_ish.sh: {path}'
-    add(main,'PBXResourcesBuildPhase',ref(path,kind))
+if not DISABLE_ISH:
+    for path,kind in [(ROOT/'Vendor/Phone/deps/resources/alpine-rootfs.zip','archive.zip'),
+                      (ROOT/'Vendor/Phone/deps/resources/RootfsPatch.bundle','wrapper.plug-in')]:
+        assert path.exists(), f'Missing native runtime artifact; run Vendor/Phone/deps/build_ish.sh: {path}'
+        add(main,'PBXResourcesBuildPhase',ref(path,kind))
 # Keep the download manifest and attribution in the app; weights are fetched on demand.
 for path in sorted((ROOT/'speech_note/speech_note/ModelResources').iterdir()):
     if path.is_file() and (path.name == 'ModelManifest.json' or path.suffix in {'.txt', '.md'}):
@@ -270,20 +283,179 @@ for tid in p['targets']:
         if tid == main_id:
             for key in list(bs):
                 if key.startswith('INFOPLIST_KEY_') and key.endswith('UsageDescription'): del bs[key]
+            swift_conditions = '$(inherited) VOICE_AGENT_FUSION'
+            gcc_defs = '$(inherited) VOICE_AGENT_FUSION=1'
+            if DISABLE_ISH:
+                swift_conditions += ' DISABLE_ISH_RUNTIME'
+                gcc_defs += ' DISABLE_ISH_RUNTIME=1'
             bs.update(PRODUCT_BUNDLE_IDENTIFIER='YiJie.speech-note', PRODUCT_MODULE_NAME='Minis',
                       INFOPLIST_FILE='$(SRCROOT)/../../../../Integration/Info.plist',
                       CODE_SIGN_ENTITLEMENTS='$(SRCROOT)/../../../../Integration/VoiceContextAgent.entitlements',
                       FLAVOR_ID='openminis', ASSETCATALOG_COMPILER_APPICON_NAME='AppIcon',
-                      SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) VOICE_AGENT_FUSION',
-                      GCC_PREPROCESSOR_DEFINITIONS='$(inherited) VOICE_AGENT_FUSION=1',
+                      SWIFT_ACTIVE_COMPILATION_CONDITIONS=swift_conditions,
+                      GCC_PREPROCESSOR_DEFINITIONS=gcc_defs,
                       TARGETED_DEVICE_FAMILY='1', INFOPLIST_KEY_CFBundleDisplayName='一芥伙伴',
                       INFOPLIST_KEY_CFBundleName='Yima',
                       INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone='UIInterfaceOrientationPortrait')
+            if DISABLE_ISH:
+                for key in list(bs):
+                    if key == 'ISH_LIBS_DIR' or key.startswith('ISH_LIBS_DIR['):
+                        del bs[key]
+                if 'LIBRARY_SEARCH_PATHS' in bs:
+                    val = bs['LIBRARY_SEARCH_PATHS']
+                    if isinstance(val, list):
+                        filtered = [x for x in val if 'ISH_LIBS_DIR' not in x]
+                        if filtered: bs['LIBRARY_SEARCH_PATHS'] = filtered
+                        else: del bs['LIBRARY_SEARCH_PATHS']
+                    elif isinstance(val, str) and 'ISH_LIBS_DIR' in val:
+                        del bs['LIBRARY_SEARCH_PATHS']
+                if 'OTHER_LDFLAGS' in bs:
+                    raw_flags = bs['OTHER_LDFLAGS']
+                    flags = raw_flags if isinstance(raw_flags, list) else raw_flags.split()
+                    cleaned = []
+                    i = 0
+                    while i < len(flags):
+                        f = flags[i]
+                        if f == '-force_load' and i + 1 < len(flags) and ('libish' in flags[i + 1] or 'ISH_LIBS_DIR' in flags[i + 1]):
+                            i += 2
+                            continue
+                        if f in ('-lish', '-lish_emu', '-lfakefs') or 'libish' in f or 'libfakefs' in f or 'ISH_LIBS_DIR' in f:
+                            i += 1
+                            continue
+                        cleaned.append(f)
+                        i += 1
+                    if cleaned: bs['OTHER_LDFLAGS'] = cleaned
+                    else: del bs['OTHER_LDFLAGS']
+                if 'HEADER_SEARCH_PATHS' in bs:
+                    val = bs['HEADER_SEARCH_PATHS']
+                    if isinstance(val, list):
+                        bs['HEADER_SEARCH_PATHS'] = [
+                            x for x in val
+                            if not x.endswith('/deps/include/ish') and not x.endswith('/deps/include')
+                        ]
         elif tid not in [record_id,widget_id]:
             bs['PRODUCT_BUNDLE_IDENTIFIER']=bs.get('PRODUCT_BUNDLE_IDENTIFIER','').replace('com.1agents.phone','YiJie.speech-note')
             bs['INFOPLIST_KEY_CFBundleDisplayName'] = {
                 'MinisShare': '发送到一芥伙伴', 'MinisFileProvider': '一芥伙伴文件', 'AgentWidgetExtension': '智能体活动'
             }[t['name']]
+
+if DISABLE_ISH:
+    # Strip project-level iSH C preprocessor definitions before Debug-Dev is cloned.
+    for cid in o[p['buildConfigurationList']]['buildConfigurations']:
+        bs = o[cid]['buildSettings']
+        if 'GCC_PREPROCESSOR_DEFINITIONS' in bs:
+            val = bs['GCC_PREPROCESSOR_DEFINITIONS']
+            if isinstance(val, list):
+                bs['GCC_PREPROCESSOR_DEFINITIONS'] = [
+                    x for x in val if x not in ('ISH_INTERNAL=1', 'GUEST_ARM64=1')
+                ]
+
+    # Resolve full relative paths for every file reference and sync group.
+    parent_map = {}
+    for k, v in o.items():
+        if v.get('isa') in ('PBXGroup', 'PBXVariantGroup'):
+            for child in v.get('children', []):
+                parent_map[child] = k
+
+    def resolve_pbx_path(ref_id):
+        parts = []
+        cur = ref_id
+        seen = set()
+        while cur and cur not in seen:
+            seen.add(cur)
+            node = o.get(cur, {})
+            p_str = node.get('path') or ''
+            if p_str:
+                parts.append(p_str)
+            if node.get('sourceTree') == 'SOURCE_ROOT':
+                break
+            cur = parent_map.get(cur)
+        return '/'.join(reversed(parts))
+
+    ish_source_exact = {
+        'Agent/Chat/AIChatViewModel+ISHCommand.swift',
+        'Agent/Chat/AOJITShellStats.swift',
+        'ISHCommandExecutionExample.swift',
+        'Views/Rootfs/ISHTerminalView.swift',
+        'Views/Rootfs/RootfsManagementView.swift',
+        'Views/Rootfs/RootfsResetButton.swift',
+        'Views/Rootfs/AOJITSettingsView.swift',
+        'Views/Rootfs/MirrorSpeedTestView.swift',
+    }
+    ish_source_prefixes = ('iSH/', 'Agent/ISH/', 'Agent/Shell/')
+    ish_lib_names = {'libish.a', 'libish_emu.a', 'libish_aot.a', 'libfakefs.a'}
+    ish_resource_names = {
+        'alpine-rootfs.zip',
+        'RootfsPatch.bundle',
+        'default_mount',
+        'AOJITRestore',
+        'libvdso.so.elf',
+    }
+
+    def is_ish_source(rel_path):
+        return rel_path in ish_source_exact or rel_path.startswith(ish_source_prefixes)
+
+    def is_ish_resource_or_lib(rel_path):
+        base = rel_path.rsplit('/', 1)[-1]
+        return base in ish_resource_names or base in ish_lib_names
+
+    removed_refs = set()
+    removed_build_files = set()
+
+    for phid in list(main['buildPhases']):
+        ph = o[phid]
+        isa = ph['isa']
+        if isa == 'PBXCopyFilesBuildPhase' and ph.get('name') == 'Copy Alpine Rootfs':
+            for bid in ph.get('files', []):
+                removed_build_files.add(bid)
+                if o.get(bid, {}).get('fileRef'):
+                    removed_refs.add(o[bid]['fileRef'])
+            main['buildPhases'].remove(phid)
+            del o[phid]
+            continue
+        if isa not in ('PBXSourcesBuildPhase', 'PBXFrameworksBuildPhase', 'PBXResourcesBuildPhase', 'PBXCopyFilesBuildPhase'):
+            continue
+        kept = []
+        for bid in ph.get('files', []):
+            fid = o.get(bid, {}).get('fileRef')
+            rel = resolve_pbx_path(fid) if fid else ''
+            strip = False
+            if isa == 'PBXSourcesBuildPhase' and is_ish_source(rel):
+                strip = True
+            elif isa in ('PBXFrameworksBuildPhase', 'PBXResourcesBuildPhase', 'PBXCopyFilesBuildPhase') and is_ish_resource_or_lib(rel):
+                strip = True
+            if strip:
+                removed_build_files.add(bid)
+                if fid:
+                    removed_refs.add(fid)
+            else:
+                kept.append(bid)
+        ph['files'] = kept
+
+    # Strip iSH/Terminal synchronized root group from main target.
+    kept_sync_groups = []
+    for gid in main.get('fileSystemSynchronizedGroups', []):
+        rel = resolve_pbx_path(gid)
+        if rel == 'Terminal' or rel.startswith('iSH/'):
+            removed_refs.add(gid)
+        else:
+            kept_sync_groups.append(gid)
+    main['fileSystemSynchronizedGroups'] = kept_sync_groups
+
+    # Also drop any remaining unattached iSH file references (e.g. AOJITRestore, ISHCommandExecutionExample.swift).
+    for k, v in list(o.items()):
+        if v.get('isa') == 'PBXFileReference':
+            rel = resolve_pbx_path(k)
+            if is_ish_source(rel) or is_ish_resource_or_lib(rel):
+                removed_refs.add(k)
+
+    for bid in removed_build_files:
+        o.pop(bid, None)
+    for rid in removed_refs:
+        o.pop(rid, None)
+    for k, v in o.items():
+        if v.get('isa') in ('PBXGroup', 'PBXVariantGroup') and 'children' in v:
+            v['children'] = [c for c in v['children'] if c not in removed_refs]
 # Separate resources must not rewrite upstream or original asset catalogs.
 import shutil
 assets=ROOT/'Integration/Resources/Assets.xcassets'

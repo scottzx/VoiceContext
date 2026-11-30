@@ -61,6 +61,36 @@ extension AIChatViewModel {
     /// Snapshot all files under /var/minis/ with their modification dates.
     func snapshotMinisFiles() -> [String: Date] {
         let fm = FileManager.default
+        #if DISABLE_ISH_RUNTIME
+        var result: [String: Date] = [:]
+        for (logicalPrefix, hostBase) in WorkspacePathRouter.shared.snapshotBucketRoots(sessionId: sessionId) {
+            guard fm.fileExists(atPath: hostBase.path) else { continue }
+            let resolvedBase = hostBase.resolvingSymlinksInPath().path
+            var fileURLs: [URL] = []
+            autoreleasepool {
+                guard let enumerator = fm.enumerator(at: hostBase,
+                                                     includingPropertiesForKeys: [.contentModificationDateKey],
+                                                     options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return }
+                while let obj = enumerator.nextObject() {
+                    guard let fileURL = obj as? URL else { continue }
+                    fileURLs.append(fileURL)
+                }
+            }
+            for fileURL in fileURLs {
+                autoreleasepool {
+                    var isDir: ObjCBool = false
+                    guard fm.fileExists(atPath: fileURL.path, isDirectory: &isDir), !isDir.boolValue else { return }
+                    let resolvedFile = fileURL.resolvingSymlinksInPath().path
+                    guard resolvedFile.hasPrefix(resolvedBase) else { return }
+                    let relativePath = String(resolvedFile.dropFirst(resolvedBase.count))
+                    let linuxPath = logicalPrefix + relativePath
+                    let modDate = (try? fileURL.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? Date.distantPast
+                    result[linuxPath] = modDate
+                }
+            }
+        }
+        return result
+        #else
         guard let hostBase = resolveHostPath(Self.minisLinuxBaseDir) else { return [:] }
         guard fm.fileExists(atPath: hostBase.path) else { return [:] }
         // Resolve symlinks (e.g. /var → /private/var) so path prefix stripping works reliably.
@@ -96,6 +126,7 @@ extension AIChatViewModel {
             }
         }
         return result
+        #endif
     }
 
     /// Resolve a minis:// URL string to a host filesystem URL.
@@ -152,6 +183,15 @@ extension AIChatViewModel {
     /// /var/minis/workspace/x silently resolve into someone else's bucket.
     /// With our own sid, every VM reads and writes its own.
     func resolvePathForDirectRead(_ linuxPath: String) async -> URL? {
+        #if DISABLE_ISH_RUNTIME
+        let resolved = WorkspacePathRouter.shared.hostURL(
+            forPathOrURL: linuxPath,
+            sessionId: sessionId
+        )
+        let exists = resolved.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+        logger.notice("📂[RESOLVE-router] \(linuxPath) → \(resolved?.path ?? "nil") exists=\(exists) sid=\(self.sessionId ?? "nil")")
+        return resolved
+        #else
         if linuxPath.hasPrefix("/var/minis/") || linuxPath == "/var/minis" {
             if let resolved = await ISHExecutionCoordinator.shared.hostURL(for: linuxPath, sessionId: sessionId) {
                 let exists = FileManager.default.fileExists(atPath: resolved.path)
@@ -177,11 +217,15 @@ extension AIChatViewModel {
         let exists = fallback.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
         logger.notice("📂[RESOLVE-hostPath] \(linuxPath) → hostPath=\(fallback?.path ?? "nil") exists=\(exists)")
         return fallback
+        #endif
     }
 
     /// Resolve a minis:// URL or /var/minis/ Linux path for direct reads.
     /// Unifies both URL schemes into a single async resolution path.
     func resolveMinisPath(_ pathOrURL: String) async -> URL? {
+        #if DISABLE_ISH_RUNTIME
+        return WorkspacePathRouter.shared.hostURL(forPathOrURL: pathOrURL, sessionId: sessionId)
+        #else
         if pathOrURL.hasPrefix("minis://") {
             // Convert minis:// URL to Linux path, then resolve via mount table
             guard let url = URL(string: pathOrURL), let host = url.host else { return nil }
@@ -190,11 +234,15 @@ extension AIChatViewModel {
             return await resolvePathForDirectRead(linuxPath)
         }
         return await resolvePathForDirectRead(pathOrURL)
+        #endif
     }
 
     /// Resolve a Linux path (e.g. /tmp/test.py) to the host URL under data/.
     /// Returns nil for invalid paths.
     func resolveHostPath(_ linuxPath: String) -> URL? {
+        #if DISABLE_ISH_RUNTIME
+        return WorkspacePathRouter.shared.hostURL(forGuestPath: linuxPath, sessionId: sessionId)
+        #else
         guard linuxPath.hasPrefix("/"), !linuxPath.contains("..") else { return nil }
         // Strip leading / — fix_path() convention from iSH
         let relative = String(linuxPath.dropFirst())
@@ -202,8 +250,10 @@ extension AIChatViewModel {
             return RootfsManager.shared.dataPath
         }
         return RootfsManager.shared.dataPath.appendingPathComponent(relative)
+        #endif
     }
 
+    #if !DISABLE_ISH_RUNTIME
     /// Ensure a path exists in meta.db so iSH can see it.
     /// SQLITE_TRANSIENT tells SQLite to copy blob data immediately.
     private static let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
@@ -213,9 +263,13 @@ extension AIChatViewModel {
         let utf8 = Array(path.utf8)
         sqlite3_bind_blob(stmt, index, utf8, Int32(utf8.count), Self.SQLITE_TRANSIENT)
     }
+    #endif
 
     /// Creates entries in both `stats` and `paths` tables if missing.
     func ensureFakefsMetadata(for linuxPath: String, isDirectory: Bool) {
+        #if DISABLE_ISH_RUNTIME
+        return
+        #else
         let metaDBPath = RootfsManager.shared.rootfsPath.appendingPathComponent("meta.db").path
         var db: OpaquePointer?
         guard sqlite3_open_v2(metaDBPath, &db, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK,
@@ -261,10 +315,14 @@ extension AIChatViewModel {
 
         bindPathBlob(insertPathStmt, index: 1, path: linuxPath)
         sqlite3_step(insertPathStmt)
+        #endif
     }
 
     /// Ensure all ancestor directories of a path exist in meta.db.
     func ensureParentDirsInMetaDB(for linuxPath: String) {
+        #if DISABLE_ISH_RUNTIME
+        return
+        #else
         var current = (linuxPath as NSString).deletingLastPathComponent
         var dirs: [String] = []
         while current != "/" && !current.isEmpty {
@@ -275,6 +333,7 @@ extension AIChatViewModel {
         for dir in dirs.reversed() {
             ensureFakefsMetadata(for: dir, isDirectory: true)
         }
+        #endif
     }
 
     /// Execute a file_read tool call via direct FileManager access.
@@ -458,13 +517,21 @@ extension AIChatViewModel {
         // This avoids the firmlink / symlink / case-sensitivity pitfalls of
         // comparing resolved host URLs, and catches the bypass regardless of
         // which branch `resolvePathForDirectRead` takes below.
-        if MountedFolderCoordinator.isLinuxPathUnderReadOnlyMount(path) {
+        if WorkspacePathRouter.shared.isUnderReadOnlyExternalMount(path)
+            || MountedFolderCoordinator.isLinuxPathUnderReadOnlyMount(path) {
             return FileToolResult(
                 output: "Error: \(path) is inside a read-only mounted folder and cannot be modified. Toggle writability in Settings → Mount External Folders if this is a mistake.",
                 success: false
             )
         }
 
+        #if DISABLE_ISH_RUNTIME
+        let hostURL = WorkspacePathRouter.shared.hostURL(
+            forPathOrURL: path,
+            sessionId: sessionId,
+            forWrite: true
+        )
+        #else
         // If the target is under /var/minis/mounts/ (user-mounted external
         // folders bind-mounted by iSH), the mount table may not yet be
         // populated for this session — `performMount` only runs lazily when
@@ -530,6 +597,7 @@ extension AIChatViewModel {
             print("[FileWrite] non-mounts path, resolvePathForDirectRead → \(hostURL?.path ?? "<nil>")")
             #endif
         }
+        #endif
 
         guard let hostURL else {
             #if DEBUG
@@ -544,7 +612,8 @@ extension AIChatViewModel {
         // Defense-in-depth: also check after host-URL resolution in case the
         // path didn't match the Linux-prefix form but still resolved into a
         // mounted folder.
-        if MountedFolderCoordinator.isUnderReadOnlyMount(hostURL) {
+        if WorkspacePathRouter.shared.isUnderReadOnlyExternalMount(hostURL: hostURL)
+            || MountedFolderCoordinator.isUnderReadOnlyMount(hostURL) {
             return FileToolResult(
                 output: "Error: \(path) is inside a read-only mounted folder and cannot be modified. Toggle writability in Settings → Mount External Folders if this is a mistake.",
                 success: false
@@ -567,10 +636,18 @@ extension AIChatViewModel {
         // "succeed".
         if path.hasPrefix("/var/minis/mounts/") {
             let resolvedPath = hostURL.standardizedFileURL.path
-            let fakefsMountsPrefix = RootfsManager.shared.dataPath
-                .appendingPathComponent("var/minis/mounts").standardizedFileURL.path
             let sessionFallbackPrefix = Self.minisPersistentBase
                 .standardizedFileURL.path
+            #if DISABLE_ISH_RUNTIME
+            if resolvedPath.hasPrefix(sessionFallbackPrefix) {
+                return FileToolResult(
+                    output: "Error: mount for \(path) is not active. Ensure the folder is mounted in Settings → Mount External Folders, then retry.",
+                    success: false
+                )
+            }
+            #else
+            let fakefsMountsPrefix = RootfsManager.shared.dataPath
+                .appendingPathComponent("var/minis/mounts").standardizedFileURL.path
             #if DEBUG
             print("[FileWrite] defenseCheck resolved=\(resolvedPath)")
             print("[FileWrite] defenseCheck fakefsMountsPrefix=\(fakefsMountsPrefix)")
@@ -587,6 +664,7 @@ extension AIChatViewModel {
                     success: false
                 )
             }
+            #endif
         }
 
         // [T-filetool-io-offmain] Create the parent directory (if needed) and
@@ -647,19 +725,31 @@ extension AIChatViewModel {
 
         // Pre-reject edits to read-only mounts via Linux path first — immune
         // to firmlink / case-sensitivity issues that can hide mount membership.
-        if MountedFolderCoordinator.isLinuxPathUnderReadOnlyMount(path) {
+        if WorkspacePathRouter.shared.isUnderReadOnlyExternalMount(path)
+            || MountedFolderCoordinator.isLinuxPathUnderReadOnlyMount(path) {
             return FileToolResult(
                 output: "Error: \(path) is inside a read-only mounted folder and cannot be modified. Toggle writability in Settings → Mount External Folders if this is a mistake.",
                 success: false
             )
         }
 
+        #if DISABLE_ISH_RUNTIME
+        guard let hostURL = WorkspacePathRouter.shared.hostURL(
+            forPathOrURL: path,
+            sessionId: sessionId,
+            forWrite: true
+        ) else {
+            return FileToolResult(output: "Error: Invalid path: \(path)", success: false)
+        }
+        #else
         guard let hostURL = await resolvePathForDirectRead(path) else {
             return FileToolResult(output: "Error: Invalid path: \(path)", success: false)
         }
+        #endif
 
         // Defense-in-depth after host-URL resolution.
-        if MountedFolderCoordinator.isUnderReadOnlyMount(hostURL) {
+        if WorkspacePathRouter.shared.isUnderReadOnlyExternalMount(hostURL: hostURL)
+            || MountedFolderCoordinator.isUnderReadOnlyMount(hostURL) {
             return FileToolResult(
                 output: "Error: \(path) is inside a read-only mounted folder and cannot be modified. Toggle writability in Settings → Mount External Folders if this is a mistake.",
                 success: false

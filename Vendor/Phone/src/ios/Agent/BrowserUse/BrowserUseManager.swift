@@ -1274,8 +1274,16 @@ final class BrowserUseManager: NSObject, ObservableObject {
         let timestamp = Int(Date().timeIntervalSince1970)
         let safeDomain = rootDomain.replacingOccurrences(of: ".", with: "_")
         let envFilename = "env_cookies_\(safeDomain)_\(timestamp).sh"
+        #if DISABLE_ISH_RUNTIME
+        let sid = sessionIdProvider?() ?? AIChatViewModel.activeSessionId ?? "unknown"
+        let offloadsDir = WorkspacePathRouter.shared.hostURL(
+            forGuestPath: "/var/minis/offloads",
+            sessionId: sid
+        ) ?? AIChatViewModel.minisOffloadsPersistentDir(for: sid)
+        #else
         let offloadsDir = RootfsManager.shared.dataPath
             .appendingPathComponent("var/minis/offloads", isDirectory: true)
+        #endif
         try? FileManager.default.createDirectory(at: offloadsDir, withIntermediateDirectories: true)
         let envFileURL = offloadsDir.appendingPathComponent(envFilename)
         let envGuestPath = "/var/minis/offloads/\(envFilename)"

@@ -4729,6 +4729,7 @@ echo "note: stripped VAD framework ($BEFORE -&gt; $AFTER bytes)"
 				<string>C3828529E081B35204E41EF8</string>
 				<string>5CFDB87E3D4E1F17D3E3379D</string>
 				<string>2AF58B5C2A7C1D37580C3D08</string>
+				<string>E580E044301BDB211022AF09</string>
 				<string>23035A3EF7176D91394C6146</string>
 				<string>115973CA52892B8E672D4EF3</string>
 				<string>A958DED619B90796E7172D32</string>
@@ -8855,6 +8856,7 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<string>9DCF84D621B9270ACA418512</string>
 				<string>E9CF8EABBCDBF89E1844D5D8</string>
 				<string>107D84F45B286EA326550DBA</string>
+				<string>D1B7AF0A7049D5B1A2A4C4EA</string>
 				<string>939D91E02E96301FC2CB8E6C</string>
 				<string>BE8F9476E891B14D1BB4426C</string>
 				<string>52B9B85D587E8FB46E0733E3</string>
@@ -21819,6 +21821,24 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<string>PBXBuildFile</string>
 			<key>fileRef</key>
 			<string>2AF58B5C2A7C1D37580C3D08</string>
+		</dict>
+		<key>E580E044301BDB211022AF09</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>path</key>
+			<string>../../../../Integration/App/WorkspacePathRouter.swift</string>
+			<key>sourceTree</key>
+			<string>SOURCE_ROOT</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+		</dict>
+		<key>D1B7AF0A7049D5B1A2A4C4EA</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>E580E044301BDB211022AF09</string>
 		</dict>
 		<key>23035A3EF7176D91394C6146</key>
 		<dict>
