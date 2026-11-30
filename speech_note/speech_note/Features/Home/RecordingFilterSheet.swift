@@ -5,12 +5,16 @@ struct RecordingFilterSheet: View {
     @Environment(\.dismiss) private var dismiss
     let model: RecordingCoreModel
     @Binding var criteria: RecordingFilterCriteria
+    /// Tags that have actually appeared on recordings. No fixed tag set is
+    /// assumed; the list is derived from the recordings' own tags.
+    let availableTags: [String]
 
     @State private var draftCriteria: RecordingFilterCriteria
 
-    init(model: RecordingCoreModel, criteria: Binding<RecordingFilterCriteria>) {
+    init(model: RecordingCoreModel, criteria: Binding<RecordingFilterCriteria>, availableTags: [String] = []) {
         self.model = model
         self._criteria = criteria
+        self.availableTags = availableTags
         self._draftCriteria = State(initialValue: criteria.wrappedValue)
     }
 
@@ -58,7 +62,31 @@ struct RecordingFilterSheet: View {
                     }
                 }
 
-                // Section 3: Recording Type
+                // Section 3: Tag
+                Section("标签") {
+                    if availableTags.isEmpty {
+                        Text("暂无录音标签")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Picker("标签", selection: $draftCriteria.tagFilter) {
+                            Text("全部标签").tag(String?.none)
+                            ForEach(availableTags, id: \.self) { tag in
+                                Text(tag).tag(Optional(tag))
+                            }
+                        }
+
+                        if draftCriteria.tagFilter != nil {
+                            Button("清除标签筛选") {
+                                draftCriteria.tagFilter = nil
+                            }
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+
+                // Section 4: Recording Type
                 Section("记录类型") {
                     Picker("记录类型", selection: $draftCriteria.originFilter) {
                         ForEach(RecordingOriginFilter.allCases) { origin in
@@ -67,7 +95,7 @@ struct RecordingFilterSheet: View {
                     }
                 }
 
-                // Section 4: Actions
+                // Section 5: Actions
                 Section {
                     Button(role: .destructive) {
                         draftCriteria = RecordingFilterCriteria()

@@ -16,8 +16,11 @@ enum AgentToolPolicy { case standalone, orchestrator }
             .init(name: name, description: name, parameters: [:], required: [])
         }
 
-        // The allow list is the three text tools plus read-only memory.
-        precondition(MeetingMinutesRuntime.allowedTools == ["file_read", "file_write", "file_edit", "memory_get"])
+        // The allow list is the three text tools plus read-only memory and
+        // yima_items, which writes Yima's local todos and never reaches the
+        // network. The heavy ones and memory writes stay blocked.
+        precondition(MeetingMinutesRuntime.allowedTools == ["file_read", "file_write", "file_edit", "memory_get", "yima_items"])
+        precondition(!MeetingMinutesRuntime.blockedTools.contains("yima_items"))
         precondition(MeetingMinutesRuntime.blockedTools.contains("shell_execute"))
         precondition(MeetingMinutesRuntime.blockedTools.contains("browser_use"))
         precondition(MeetingMinutesRuntime.blockedTools.contains("memory_write"))
@@ -35,15 +38,16 @@ enum AgentToolPolicy { case standalone, orchestrator }
         precondition(registered.allowedTools == MeetingMinutesRuntime.allowedTools)
         precondition(registered.noticeAllowedTools?.isEmpty == true)
 
-        // A full standalone tool list collapses to the three text tools and
-        // the read-only memory lookup.
+        // A full standalone tool list collapses to the three text tools, the
+        // read-only memory lookup and yima_items.
         let everything = [
             tool("shell_execute"), tool("browser_use"), tool("file_read"),
             tool("file_write"), tool("file_edit"), tool("memory_get"),
             tool("memory_write"), tool("spawn_subagent"), tool("answer_user"),
+            tool("yima_items"),
         ]
         let permitted = registered.filter(everything, noticeDriven: false).map(\.name).sorted()
-        precondition(permitted == ["file_edit", "file_read", "file_write", "memory_get"])
+        precondition(permitted == ["file_edit", "file_read", "file_write", "memory_get", "yima_items"])
         precondition(!permitted.contains("shell_execute"))
         precondition(!permitted.contains("browser_use"))
         precondition(!permitted.contains("memory_write"))
@@ -85,7 +89,9 @@ enum AgentToolPolicy { case standalone, orchestrator }
         let joined = MeetingMinutesRuntime.appending(relativePath: relative!, to: URL(fileURLWithPath: root, isDirectory: true))
         precondition(joined?.path == root + "/Meetings/2026/11/stamp/transcript.json")
         precondition(MeetingMinutesRuntime.appending(relativePath: "../secret.txt", to: URL(fileURLWithPath: root)) == nil)
+        precondition(MeetingMinutesRuntime.sourceRevision(in: "来源 recording_id：abc\n来源 revision：12\n正文") == 12)
+        precondition(MeetingMinutesRuntime.sourceRevision(in: "没有版本标记的旧精修稿") == nil)
 
-        print("PASS: the minutes run sees exactly file_read/file_write/file_edit plus read-only memory_get; shell, browser, memory writes and subagent tools stay out of the session; source snapshot is read-only and both artifacts land under Generated/<recordingID>/")
+        print("PASS: the minutes run sees file_read/file_write/file_edit plus read-only memory_get and yima_items; shell, browser, memory writes and subagent tools stay out of the session; source snapshot is read-only and both artifacts land under Generated/<recordingID>/")
     }
 }

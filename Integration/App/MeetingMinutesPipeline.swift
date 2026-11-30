@@ -20,6 +20,7 @@ final class MeetingMinutesPipeline: ObservableObject {
         case polishing
         case minutes
         case completed
+        case current
         case failed(String)
 
         var message: String {
@@ -28,6 +29,7 @@ final class MeetingMinutesPipeline: ObservableObject {
             case .polishing: return "第一步：正在整理逐字稿…"
             case .minutes: return "第二步：正在生成会议纪要…"
             case .completed: return "会议纪要已生成。"
+            case .current: return "精修稿和会议纪要都已覆盖当前逐字稿，无需重跑。"
             case .failed(let reason): return reason
             }
         }
@@ -35,7 +37,7 @@ final class MeetingMinutesPipeline: ObservableObject {
         var isRunning: Bool {
             switch self {
             case .preparing, .polishing, .minutes: return true
-            case .completed, .failed: return false
+            case .completed, .current, .failed: return false
             }
         }
     }
@@ -43,9 +45,31 @@ final class MeetingMinutesPipeline: ObservableObject {
     struct Run: Equatable {
         let recordingID: String
         var phase: Phase
+        var sessionID: String?
+    }
+
+    /// Durable status for one recording. A file is current only when its
+    /// header names the transcript revision it was written from.
+    struct Status: Equatable {
+        var transcriptRevision: Int?
+        var polishedRevision: Int?
+        var minutesRevision: Int?
+        var hasPolished: Bool
+        var hasMinutes: Bool
+
+        var polishedCurrent: Bool {
+            guard let transcriptRevision, let polishedRevision else { return false }
+            return hasPolished && polishedRevision == transcriptRevision
+        }
+
+        var minutesCurrent: Bool {
+            guard let transcriptRevision, let minutesRevision else { return false }
+            return hasMinutes && minutesRevision == transcriptRevision
+        }
     }
 
     @Published private(set) var run: Run?
+    @Published private(set) var statuses: [String: Status] = [:]
 
     private let runner = IOSAgentSessionRunner.shared
     private let recordings: VoiceRecordingWorkspace
@@ -59,7 +83,23 @@ final class MeetingMinutesPipeline: ObservableObject {
         Task { await execute(recordingID: recordingID) }
     }
 
-    func execute(recordingID: UUID) async {
+    /// Continues from the first step whose artifact does not cover the current
+    /// transcript revision. An unchanged recording does not start a model run.
+    func start(recordingID: UUID, force: Bool) {
+        Task { await execute(recordingID: recordingID, force: force) }
+    }
+
+    func refreshStatus(recordingID: UUID) async {
+        let id = recordingID.uuidString
+        let revision = try? await recordings.transcriptRevision(recordingID: recordingID)
+        statuses[id] = status(recordingID: id, revision: revision)
+    }
+
+    func status(for recordingID: UUID) -> Status {
+        statuses[recordingID.uuidString] ?? status(recordingID: recordingID.uuidString, revision: nil)
+    }
+
+    func execute(recordingID: UUID, force: Bool = false) async {
         let id = recordingID.uuidString
         guard !inFlight.contains(id) else {
             publish(id, .failed("这份录音已有纪要任务在执行，请等当前任务结束。"))
@@ -92,6 +132,13 @@ final class MeetingMinutesPipeline: ObservableObject {
             publish(id, .failed("逐字稿已生成，但没能交给纪要流程读取（\(paths.jsonRelativePath)）。请重试；若仍失败，请查看会议资料是否可写。"))
             return
         }
+        let revision = try? await recordings.transcriptRevision(recordingID: recordingID)
+        let existing = status(recordingID: id, revision: revision)
+        statuses[id] = existing
+        if !force, existing.polishedCurrent, existing.minutesCurrent {
+            publish(id, .current)
+            return
+        }
         do {
             try await XiaolanAgent.ensure()
         } catch {
@@ -102,7 +149,12 @@ final class MeetingMinutesPipeline: ObservableObject {
             publish(id, .failed("未能建立纪要会话，请检查聊天模型与服务配置。"))
             return
         }
+        if var active = run, active.recordingID == id {
+            active.sessionID = sessionID
+            run = active
+        }
 
+        if force || !existing.polishedCurrent {
         publish(id, .polishing)
         let polishStarted = Date()
         let polished = await runner.run(.init(
@@ -126,7 +178,10 @@ final class MeetingMinutesPipeline: ObservableObject {
             publish(id, .failed("第一步没有产出精修稿，请查看对话核对执行状态。"))
             return
         }
+        statuses[id] = status(recordingID: id, revision: revision)
+        }
 
+        if force || !existing.minutesCurrent {
         publish(id, .minutes)
         let minutesStarted = Date()
         let minutes = await runner.run(.init(
@@ -146,7 +201,27 @@ final class MeetingMinutesPipeline: ObservableObject {
             publish(id, .failed("第二步没有产出会议纪要，请查看对话核对执行状态。"))
             return
         }
+        statuses[id] = status(recordingID: id, revision: revision)
+        }
         publish(id, .completed)
+    }
+
+    private func status(recordingID: String, revision: Int?) -> Status {
+        let polished = artifactText(recordingID: recordingID, name: MeetingMinutesRuntime.polishedArtifactName)
+        let minutes = artifactText(recordingID: recordingID, name: MeetingMinutesRuntime.minutesArtifactName)
+        return Status(
+            transcriptRevision: revision,
+            polishedRevision: polished.flatMap(MeetingMinutesRuntime.sourceRevision(in:)),
+            minutesRevision: minutes.flatMap(MeetingMinutesRuntime.sourceRevision(in:)),
+            hasPolished: polished?.isEmpty == false,
+            hasMinutes: minutes?.isEmpty == false
+        )
+    }
+
+    private func artifactText(recordingID: String, name: String) -> String? {
+        guard let data = try? Data(contentsOf: artifactURL(recordingID: recordingID, fileName: name)),
+              let text = String(data: data, encoding: .utf8), !text.isEmpty else { return nil }
+        return text
     }
 
     /// The snapshot the model will read, not the recorder's private store.

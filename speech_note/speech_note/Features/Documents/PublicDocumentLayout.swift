@@ -18,10 +18,20 @@ nonisolated enum PublicDocumentLayout {
     static let transcriptMarkdownName = "transcript.md"
     static let timelineJSONName = "timeline.json"
     static let timelineMarkdownName = "timeline.md"
+    /// App-authored per-recording action-confirmation document. It lives beside
+    /// the generated minutes artifacts and is mirrored like the other public JSON.
+    static let actionConfirmationsRoot = "Generated"
+    static let actionConfirmationsFileName = "action-confirmations.json"
 
 
     static var folderCatalogRelativePath: String {
         "\(foldersRoot)/\(folderCatalogFileName)"
+    }
+
+    /// `Generated/<recordingID>/action-confirmations.json`: one confirmation
+    /// document per recording, kept in the public tree so it can be mirrored.
+    static func actionConfirmationsRelativePath(recordingID: UUID) -> String {
+        "\(actionConfirmationsRoot)/\(recordingID.uuidString)/\(actionConfirmationsFileName)"
     }
 
     /// Sortable, stable meeting directory:

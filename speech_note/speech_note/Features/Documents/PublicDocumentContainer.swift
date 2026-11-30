@@ -30,6 +30,7 @@ nonisolated enum PublicDocumentContainer {
         "Templates",
         "Skill",
         PublicDocumentLayout.foldersRoot,
+        PublicDocumentLayout.actionConfirmationsRoot,
     ]
 
     /// Never publish these into any public/mirrored container (FR-ICL-007).

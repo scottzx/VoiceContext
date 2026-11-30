@@ -3,7 +3,7 @@ import Foundation
 /// The meeting-minutes run surface.
 ///
 /// One source, two steps, one restricted tool set: the model may read, create
-/// and edit text files and nothing else. There is no `shell_execute` and no
+/// and edit text files, manage Yima local todos, and nothing else. There is no `shell_execute` and no
 /// `browser_use`, so a minutes run has no way to reach the network — the
 /// restriction is the registered runtime policy, not a line of prompt. A model
 /// that asks for `shell_execute` anyway is refused before dispatch.
@@ -12,8 +12,9 @@ enum MeetingMinutesRuntime {
     static let source = "meeting_minutes"
     /// The only tools a minutes run may call. `memory_get` is read-only: it
     /// lets the run look up the assistant's confirmed notes and project
-    /// conventions so the transcript's terms have context.
-    static let allowedTools: Set<String> = ["file_read", "file_write", "file_edit", "memory_get"]
+    /// conventions so the transcript's terms have context. `yima_items` lets
+    /// a confirmed action be written to Yima's local todos.
+    static let allowedTools: Set<String> = ["file_read", "file_write", "file_edit", "memory_get", "yima_items"]
     /// Tools that stay unreachable even if a later policy widens the allow list.
     /// `memory_write` is deliberately here: a minutes run reads background,
     /// it never records the meeting into the long-term log.
@@ -28,12 +29,14 @@ enum MeetingMinutesRuntime {
     static let sharedRoot = "/var/minis/shared/VoiceContext"
     /// Published, read-only snapshot of the app's public documents.
     static let sourceRoot = "\(sharedRoot)/Source"
-    /// Derived results; the artifact sheet lists this directory.
+    /// Derived results; the minutes workspace lists this directory.
     static let generatedRoot = "\(sharedRoot)/Generated"
 
-    /// Artifact file names. They are also what the artifact sheet shows.
+    /// Artifact file names. They are also what the minutes workspace shows.
     static let polishedArtifactName = "polished-transcript.md"
     static let minutesArtifactName = "meeting-minutes.md"
+    // Coverage state is derived from the artifact headers (`来源 revision`),
+    // not from a separate state file, so there is no second source to drift.
 
     /// Snapshot path for one published file. `relativePath` is the path the
     /// recorder published (`Transcripts/<id>.json`, or a meeting directory).
@@ -84,5 +87,17 @@ enum MeetingMinutesRuntime {
 
     static func minutesArtifactPath(recordingID: String) -> String {
         "\(generatedRoot)/\(recordingID)/\(minutesArtifactName)"
+    }
+
+    /// Reads `来源 revision：12` from an artifact header. Missing means the
+    /// file cannot be matched to a transcript version.
+    static func sourceRevision(in markdown: String) -> Int? {
+        for line in markdown.split(whereSeparator: \.isNewline).prefix(12) {
+            let text = String(line)
+            guard text.contains("revision") else { continue }
+            let digits = text.split(whereSeparator: { !$0.isNumber }).last.map(String.init) ?? ""
+            if let value = Int(digits) { return value }
+        }
+        return nil
     }
 }

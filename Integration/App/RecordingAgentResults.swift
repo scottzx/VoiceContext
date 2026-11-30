@@ -1,9 +1,13 @@
 import SwiftUI
 import QuickLook
 
-struct RecordingAgentResults: View {
+/// Generated-artifact list for the unified minutes workspace.
+///
+/// It lists every regular file under `Generated/<recordingID>/` and previews
+/// it with QuickLook. The list is embedded in the minutes workspace instead of
+/// opening a standalone sheet; the QuickLook preview is unchanged.
+struct RecordingMinutesArtifacts: View {
     let recordingID: String
-    @Environment(\.dismiss) private var dismiss
     @ObservedObject private var minutes = MeetingMinutesPipeline.shared
     @State private var files: [URL] = []
     @State private var error: String?
@@ -16,41 +20,32 @@ struct RecordingAgentResults: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if let error {
-                    ContentUnavailableView("无法读取产物", systemImage: "exclamationmark.triangle", description: Text(error))
-                } else if files.isEmpty {
-                    emptyState
-                } else {
-                    List {
-                        if let phase = minutesPhase {
-                            statusRow(phase)
-                        }
-                        ForEach(files, id: \.self) { file in
-                            Button { preview = GeneratedFile(url: file) } label: {
-                                Label(file.lastPathComponent, systemImage: "doc.text")
-                                    .font(YimaDesign.Typography.itemTitle)
-                                    .foregroundStyle(YimaDesign.Color.ink)
-                                    .frame(maxWidth: .infinity, minHeight: YimaDesign.Layout.rowMinHeight, alignment: .leading)
-                            }
-                            .listRowInsets(EdgeInsets(top: 0, leading: YimaDesign.Layout.listInset, bottom: 0, trailing: YimaDesign.Layout.listInset))
-                        }
+        VStack(alignment: .leading, spacing: YimaDesign.Space.sm) {
+            if let error {
+                Label(error, systemImage: "exclamationmark.triangle")
+                    .font(YimaDesign.Typography.compactMetadata)
+                    .foregroundStyle(YimaDesign.Color.recordingText)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if files.isEmpty {
+                emptyState
+            } else {
+                ForEach(files, id: \.self) { file in
+                    Button {
+                        preview = GeneratedFile(url: file)
+                    } label: {
+                        Label(file.lastPathComponent, systemImage: "doc.text")
+                            .font(YimaDesign.Typography.itemTitle)
+                            .foregroundStyle(YimaDesign.Color.ink)
+                            .frame(maxWidth: .infinity, minHeight: YimaDesign.Layout.rowMinHeight, alignment: .leading)
+                            .contentShape(Rectangle())
                     }
-                    .listStyle(.plain)
-                    .scrollContentBackground(.hidden)
-                    .refreshable { await load() }
+                    .buttonStyle(.plain)
                 }
             }
-            .navigationTitle("智能体产物")
-            .navigationBarTitleDisplayMode(.inline)
-            .background(YimaDesign.Color.canvas)
-            .tint(YimaDesign.Color.ink)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
-            .sheet(item: $preview) { item in GeneratedFilePreview(url: item.url) }
-            .task { await load() }
-            .onChange(of: minutes.run?.phase) { _, _ in Task { await load() } }
         }
+        .sheet(item: $preview) { item in GeneratedFilePreview(url: item.url) }
+        .task { await load() }
+        .onChange(of: minutes.run?.phase) { _, _ in Task { await load() } }
     }
 
     @ViewBuilder
@@ -63,22 +58,13 @@ struct RecordingAgentResults: View {
                     .foregroundStyle(YimaDesign.Color.ink)
                     .multilineTextAlignment(.center)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(maxWidth: .infinity)
             .padding(YimaDesign.Layout.pageInset)
         } else {
-            ContentUnavailableView("暂无智能体产物", systemImage: "doc.text", description: Text("生成会议纪要后，可在这里查看精修逐字稿和会议纪要。"))
+            Text("暂无产物文件")
+                .font(YimaDesign.Typography.compactMetadata)
+                .foregroundStyle(YimaDesign.Color.muted)
         }
-    }
-
-    private func statusRow(_ phase: MeetingMinutesPipeline.Phase) -> some View {
-        HStack(spacing: YimaDesign.Space.sm) {
-            if phase.isRunning { ProgressView().controlSize(.small) }
-            Text(phase.message)
-                .font(YimaDesign.Typography.metadata)
-                .foregroundStyle(YimaDesign.Color.ink)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .listRowInsets(EdgeInsets(top: 0, leading: YimaDesign.Layout.listInset, bottom: 0, trailing: YimaDesign.Layout.listInset))
     }
 
     private func load() async {

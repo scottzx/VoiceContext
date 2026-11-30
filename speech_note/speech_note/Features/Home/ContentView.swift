@@ -342,6 +342,9 @@ struct ContentView: View {
     @ObservedObject private var appNavigation = RecordingNavigationBridge.shared
     #endif
     @State private var filterCriteria = RecordingFilterCriteria()
+    /// Mapping of recording ID to the tags stored on its transcript document,
+    /// rebuilt from the model so the list filter can match without re-reading.
+    @State private var recordingTags: [UUID: [String]] = [:]
     @State private var isFilterSheetPresented = false
     @State private var isTranscriptionCenterPresented = false
     @State private var isClientManagerPresented = false
@@ -438,7 +441,8 @@ struct ContentView: View {
                     return
                 }
                 isRecordingScreenPresented = false
-                navigationPath = [RecordingDestination(recordingID: id)]
+                let scrollToSegmentID = command.params["scroll_to_segment_id"].flatMap { UUID(uuidString: $0) }
+                navigationPath = [RecordingDestination(recordingID: id, scrollToSegmentID: scrollToSegmentID)]
             }
         }
         #endif
@@ -455,6 +459,7 @@ struct ContentView: View {
                 await installRecordingDetailFixture()
             }
             if !isHostedWorkspace { await model.recoverOnLaunch() }
+            await loadRecordingTags()
             if openStartRecording {
                 handleWidgetStartRecording()
             }
@@ -602,7 +607,7 @@ struct ContentView: View {
         }
         .toolbar(navigationPath.isEmpty ? .visible : .hidden, for: .tabBar)
         .sheet(isPresented: $isFilterSheetPresented) {
-            RecordingFilterSheet(model: model, criteria: $filterCriteria)
+            RecordingFilterSheet(model: model, criteria: $filterCriteria, availableTags: availableTags)
         }
         .sheet(isPresented: $isClientManagerPresented) {
             ClientManagementScreen(model: model)
@@ -803,6 +808,11 @@ struct ContentView: View {
                                 filterCriteria.originFilter = .all
                             }
                         }
+                        if let tagFilter = filterCriteria.tagFilter {
+                            filterChip(title: "标签：\(tagFilter)") {
+                                filterCriteria.tagFilter = nil
+                            }
+                        }
                         Button("重置") {
                             filterCriteria = RecordingFilterCriteria()
                         }
@@ -935,7 +945,10 @@ struct ContentView: View {
             Task { await refreshSearchHits() }
         }
         .onChange(of: model.recordings) { _, _ in
-            Task { await refreshSearchHits() }
+            Task {
+                await loadRecordingTags()
+                await refreshSearchHits()
+            }
         }
         .onChange(of: model.folderCatalog) { _, _ in
             Task { await refreshSearchHits() }
@@ -1266,17 +1279,55 @@ struct ContentView: View {
         searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// Rebuilds the recording-ID → tags map from the canonical transcript
+    /// documents so the list filter can match tags without re-reading per
+    /// evaluation. Recordings without a transcript simply keep no tags.
+    private func loadRecordingTags() async {
+        var tags: [UUID: [String]] = [:]
+        for recording in model.recordings {
+            if let document = try? await model.transcript(recordingID: recording.id) {
+                tags[recording.id] = document.tags
+            }
+        }
+        recordingTags = tags
+    }
+
     private var filteredSearchHits: [TranscriptSearchHit] {
         let byTime = Dictionary(uniqueKeysWithValues: model.recordings.map { ($0.id, $0) })
         return searchHits.filter { hit in
             guard let recording = byTime[hit.recordingID] else { return false }
-            return filterCriteria.matches(recording: recording, folderID: model.folderID(for: recording.id))
+            return filterCriteria.matches(
+                recording: recording,
+                tags: recordingTags[recording.id] ?? [],
+                folderID: model.folderID(for: recording.id)
+            )
         }
     }
 
     private var filteredRecordings: [Recording] {
         model.recordings.filter {
-            filterCriteria.matches(recording: $0, folderID: model.folderID(for: $0.id))
+            filterCriteria.matches(
+                recording: $0,
+                tags: recordingTags[$0.id] ?? [],
+                folderID: model.folderID(for: $0.id)
+            )
+        }
+    }
+
+    /// Tags that have appeared on recordings, most-used first then by name.
+    /// Derived from the recordings' own tags, so no fixed tag set is assumed.
+    private var availableTags: [String] {
+        var counts: [String: Int] = [:]
+        for tags in recordingTags.values {
+            for tag in tags {
+                counts[tag, default: 0] += 1
+            }
+        }
+        return counts.keys.sorted {
+            if counts[$0] != counts[$1] {
+                return counts[$0]! > counts[$1]!
+            }
+            return $0.localizedCompare($1) == .orderedAscending
         }
     }
 

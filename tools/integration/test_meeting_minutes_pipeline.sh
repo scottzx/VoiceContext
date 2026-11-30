@@ -30,14 +30,18 @@ assert 'blockedTools: MeetingMinutesRuntime.blockedTools' in registration
 assert 'noticeAllowedTools: []' in registration
 assert 'MeetingMinutesPrompt.systemPrompt(memoryEnabled: memoryEnabled)' in registration
 
-# 2. The allow list is the three text tools plus read-only memory; the heavy
-#    ones and memory writes are blocked.
+# 2. The allow list is the three text tools plus read-only memory and
+#    yima_items (local Yima todos, no network); the heavy ones and memory
+#    writes stay blocked.
 allowed = re.search(r'allowedTools: Set<String> = \[(.*?)\]', runtime, re.S)
 assert allowed, 'no allow list in the minutes contract'
 names = sorted(re.findall(r'"([a-z_]+)"', allowed.group(1)))
-assert names == ['file_edit', 'file_read', 'file_write', 'memory_get'], names
+assert names == ['file_edit', 'file_read', 'file_write', 'memory_get', 'yima_items'], names
 for blocked in ('shell_execute', 'browser_use', 'spawn_subagent', 'memory_write'):
     assert f'"{blocked}"' in runtime, blocked
+blocked_list = re.search(r'blockedTools: Set<String> = \[(.*?)\]', runtime, re.S)
+assert blocked_list, 'no blocked list in the minutes contract'
+assert '"yima_items"' not in blocked_list.group(1), 'yima_items must not be blocked'
 
 # 3. The memory switch is opened for the minutes session only, and the run
 #    never reaches for a memory write.

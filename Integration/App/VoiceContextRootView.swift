@@ -14,8 +14,8 @@ struct VoiceContextRootView: View {
     @State private var startRecording = false
     @State private var stopRecording = false
     @State private var workspaceError: String?
-    @State private var results: RecordingResultsRequest?
     @State private var minutesModelSetupNeeded = false
+    @State private var minutesPanel: RecordingResultsRequest?
     @State private var modelSettings = false
     @State private var transcriptionModelDownload = false
     @StateObject private var browserPool = BrowserTabPool()
@@ -62,7 +62,7 @@ struct VoiceContextRootView: View {
         .background {
             XiaolanFloatingControl(recordings: recordings,
                                    visible: phase == .active && !lock.appIsLocked && offloadPermission.pendingRequest == nil && permissionSource == nil,
-                                   controlsEnabled: !placeSaveConfirmation.isPresenting && voiceForms.isEmpty && !extensionEditing && localItem == nil && !modelSettings && !transcriptionModelDownload && results == nil)
+                                   controlsEnabled: !placeSaveConfirmation.isPresenting && voiceForms.isEmpty && !extensionEditing && localItem == nil && !modelSettings && !transcriptionModelDownload)
                 .frame(width: 0, height: 0)
         }
         .tint(YimaDesign.Color.ink)
@@ -154,7 +154,7 @@ struct VoiceContextRootView: View {
                 handleNavigation(navigation.command)
             }
         }
-        .pausesXiaolanVoice(while: localItem != nil || modelSettings || transcriptionModelDownload || results != nil)
+        .pausesXiaolanVoice(while: localItem != nil || modelSettings || transcriptionModelDownload)
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("Yima.voiceFormChanged"))) { note in
             guard let token = note.userInfo?["token"] as? UUID else { return }
             if note.userInfo?["active"] as? Bool == true { voiceForms.insert(token) }
@@ -193,11 +193,6 @@ struct VoiceContextRootView: View {
                     }
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("VoiceContext.openResults"))) { note in
-            guard let id = note.userInfo?["recordingID"] as? String, UUID(uuidString: id) != nil else { return }
-            results = RecordingResultsRequest(id: id)
-        }
-        .sheet(item: $results, onDismiss: navigationPresentationDidDismiss) { request in RecordingAgentResults(recordingID: request.id) }
         .protectedYimaSheet(item: $localItem, onDismiss: YimaItemSheet.didDismiss) { YimaItemSheet(store: items, request: $0).environmentObject(recordings) }
         .onChange(of: lock.appIsLocked) { _, locked in
             MeetingAssistantBridge.shared.setForeground(!locked && phase == .active)
@@ -239,20 +234,24 @@ struct VoiceContextRootView: View {
                     }
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("VoiceContext.minutesNeedModel"))) { _ in
+            minutesModelSetupNeeded = true
+        }
         .confirmationDialog("尚无可用聊天模型", isPresented: $minutesModelSetupNeeded, titleVisibility: .visible) {
             Button("配置模型与服务") { modelSettings = true }
             Button("取消", role: .cancel) {}
         } message: { Text("请先配置模型服务并选择聊天模型，然后生成会议纪要。录音与回听仍可使用。") }
-        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("VoiceContext.generateMinutes"))) { note in
-            guard let id = note.userInfo?["recordingID"] as? String, let uuid = UUID(uuidString: id) else { return }
-            guard AIChatViewModel.resolveLatestProviderTextEntry(store: ProviderConfigStore.shared) != nil else {
-                minutesModelSetupNeeded = true
-                return
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("VoiceContext.openMinutes"))) { note in
+            guard let id = note.userInfo?["recordingID"] as? String, UUID(uuidString: id) != nil else { return }
+            minutesPanel = RecordingResultsRequest(id: id)
+        }
+        .sheet(item: $minutesPanel, onDismiss: navigationPresentationDidDismiss) { request in
+            NavigationStack {
+                RecordingMinutesPanel(recordingID: UUID(uuidString: request.id) ?? UUID())
+                    .navigationTitle("纪要")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { minutesPanel = nil } } }
             }
-            // The artifact sheet is the single place the run shows up: it
-            // lists the polished transcript and the minutes as they land.
-            results = RecordingResultsRequest(id: uuid.uuidString)
-            MeetingMinutesPipeline.shared.start(recordingID: uuid)
         }
         .task {
             MeetingAssistantController.shared.install()
@@ -281,7 +280,7 @@ struct VoiceContextRootView: View {
 
     private var rootPermissionPresenterEnabled: Bool {
         guard previewArtifact == nil, !extensionPresentation, localItem == nil, !modelSettings,
-              !transcriptionModelDownload, results == nil, voiceForms.isEmpty,
+              !transcriptionModelDownload, voiceForms.isEmpty,
               !placeSaveConfirmation.isPresenting else { return false }
         if selection == .chat { return !chatDetailVisible }
         if selection == .meetings { return voice.isEnabled }
@@ -290,7 +289,7 @@ struct VoiceContextRootView: View {
 
     private func handleNavigation(_ command: AppNavigationCommand?) {
         guard let command, navigation.isCurrent(command) else { return }
-        guard localItem == nil, !modelSettings, !transcriptionModelDownload, results == nil,
+        guard localItem == nil, !modelSettings, !transcriptionModelDownload,
               voiceForms.isEmpty, offloadPermission.pendingRequest == nil, permissionSource == nil,
               !placeSaveConfirmation.isPresenting else {
             navigation.fail(commandID: command.id, message: "请先关闭当前弹窗，再跳转页面。")
@@ -351,7 +350,7 @@ struct VoiceContextRootView: View {
     private var canPresentPlaceSaveConfirmation: Bool {
         phase == .active && !lock.appIsLocked && !lock.showPrivacyScreen && navigation.available && navigation.command == nil &&
             previewArtifact == nil && !extensionPresentation && localItem == nil && !modelSettings &&
-            !transcriptionModelDownload && results == nil && voiceForms.isEmpty &&
+            !transcriptionModelDownload && voiceForms.isEmpty &&
             offloadPermission.pendingRequest == nil && permissionSource == nil
     }
 

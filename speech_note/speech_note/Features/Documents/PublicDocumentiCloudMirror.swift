@@ -80,7 +80,19 @@ actor PublicDocumentiCloudMirror {
                 attention: nil
             )
         }
+        return mirrorPaths(candidatePaths(from: publishResult))
+    }
 
+    /// Mirrors one app-authored confirmation document (`Generated/<id>/...`).
+    /// It uses the same container resolution, conflict-preserving write and
+    /// attention classification as published documents; the confirmation store
+    /// writes locally first, so a mirror failure never loses the local result.
+    @discardableResult
+    func mirrorConfirmationDocument(at relativePath: String) -> PublicDocumentMirrorResult {
+        mirrorPaths([relativePath])
+    }
+
+    private func mirrorPaths(_ relativePaths: [String]) -> PublicDocumentMirrorResult {
         let resolution = PublicDocumentContainer.resolvePublicRoot(
             documentSyncEnabled: configuration.isDocumentSyncEnabled(),
             fileManager: fileManager,
@@ -116,7 +128,7 @@ actor PublicDocumentiCloudMirror {
         var conflicts: [String] = []
         var attentions: [DocumentSyncAttention] = []
 
-        for relativePath in candidatePaths(from: publishResult) {
+        for relativePath in relativePaths {
             guard PublicDocumentContainer.isAllowedPublicRelativePath(relativePath) else {
                 skipped.append(relativePath)
                 continue

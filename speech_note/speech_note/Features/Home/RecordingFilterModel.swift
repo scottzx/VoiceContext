@@ -49,9 +49,12 @@ struct RecordingFilterCriteria: Equatable {
     var customEndDate: Date = Date()
     var folderFilter: RecordingFolderFilter = .all
     var originFilter: RecordingOriginFilter = .all
+    /// Tag selected for filtering. `nil` means no tag filtering; recordings
+    /// without tags still appear in the default list.
+    var tagFilter: String? = nil
 
     var isFiltered: Bool {
-        timePreset != .all || folderFilter != .all || originFilter != .all
+        timePreset != .all || folderFilter != .all || originFilter != .all || tagFilter != nil
     }
 
     var activeFilterSummaryCount: Int {
@@ -59,11 +62,13 @@ struct RecordingFilterCriteria: Equatable {
         if timePreset != .all { count += 1 }
         if folderFilter != .all { count += 1 }
         if originFilter != .all { count += 1 }
+        if tagFilter != nil { count += 1 }
         return count
     }
 
     func matches(
         recording: Recording,
+        tags: [String] = [],
         folderID: UUID?,
         calendar: Calendar = .current
     ) -> Bool {
@@ -92,6 +97,11 @@ struct RecordingFilterCriteria: Equatable {
             if !recording.isMeeting { return false }
         case .imported:
             if recording.origin != .importedAudio { return false }
+        }
+
+        // 4. Tag matching (OR over the selected tag)
+        if let tagFilter, !tags.contains(tagFilter) {
+            return false
         }
 
         return true

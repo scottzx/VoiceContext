@@ -84,6 +84,28 @@ public final class VoiceRecordingWorkspace: ObservableObject {
         try await model.publishTranscriptForAgent(recordingID: recordingID)
     }
 
+    /// Current canonical transcript revision, or nil when no document exists.
+    public func transcriptRevision(recordingID: UUID) async throws -> Int? {
+        try await model.transcript(recordingID: recordingID)?.revision
+    }
+
+    /// One transcript segment's location, enough to send the recording detail
+    /// view to the exact place a minutes excerpt came from.
+    public struct TranscriptSegmentLocation: Equatable, Sendable {
+        public let id: UUID
+        public let offsetMilliseconds: Int
+        public let text: String
+    }
+
+    /// The canonical transcript's segments, or nil when there is no document.
+    /// Used to resolve a minutes source excerpt back to a transcript position.
+    public func transcriptSegmentLocations(recordingID: UUID) async throws -> [TranscriptSegmentLocation]? {
+        guard let document = try await model.transcript(recordingID: recordingID) else { return nil }
+        return document.segments.map {
+            TranscriptSegmentLocation(id: $0.id, offsetMilliseconds: $0.offsetMilliseconds, text: $0.text)
+        }
+    }
+
     public func prepare() async {
         guard !prepared, startupError == nil else { return }
         prepared = true
