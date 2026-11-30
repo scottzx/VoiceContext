@@ -264,6 +264,12 @@ struct MinisApp: App {
             // before that query runs; both are idempotent and actor-serialised.
             await ChatStore.shared.runDeferredMigrations()
             await ChatStore.shared.sweepZombieChildSessions()
+            #if DISABLE_ISH_RUNTIME
+            let removedLegacyRootfs = WorkspacePathRouter.cleanupLegacyAlpineRootfsIfPresent()
+            if !removedLegacyRootfs.isEmpty {
+                lifecycleLog.info("[Storage] removed legacy alpine-rootfs leftovers: \(removedLegacyRootfs.joined(separator: ", "))")
+            }
+            #endif
         }
     }
 
@@ -647,7 +653,9 @@ struct MinisApp: App {
                     interruptedSessions.subtracting(activeNow),
                     entryDates: interruptedWithDates,
                     trigger: "launch-or-foreground")
+                #if !DISABLE_ISH_RUNTIME
                 ISHKernel.shared.refreshDns()
+                #endif
 
                 #if DEBUG
                 debugServer.restartIfDead(port: 8321)

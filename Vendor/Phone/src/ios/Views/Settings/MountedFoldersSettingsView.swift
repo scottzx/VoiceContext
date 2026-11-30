@@ -170,11 +170,20 @@ struct MountedFoldersSettingsView: View {
 
     /// Build the MountDetailView context for an external-mount entry.
     private func detailContext(for entry: MountedFolderEntry) -> MountDetailContext {
+        #if DISABLE_ISH_RUNTIME
+        let mountPath = MountedFoldersManager.shared.resolvedURL(for: entry.id)
+            ?? WorkspacePathRouter.shared.hostURL(
+                forGuestPath: "/var/minis/mounts/\(entry.name)",
+                sessionId: nil
+            )
+            ?? AIChatViewModel.minisSharedPersistentDir
+        #else
         // Host URL for Browse Files goes through the fakefs symlink so the
         // breadcrumb shows /var/minis/mounts/<name>.
         let mountPath = RootfsManager.shared.dataPath
             .appendingPathComponent("var/minis/mounts", isDirectory: true)
             .appendingPathComponent(entry.name)
+        #endif
         return MountDetailContext(
             kind: .external,
             linuxPath: "/var/minis/mounts/\(entry.name)",
@@ -257,10 +266,17 @@ private struct InfoBanner: View {
         VStack(alignment: .leading, spacing: 6) {
             Label("Mount external folders", systemImage: "info.circle")
                 .font(.subheadline.weight(.semibold))
+            #if DISABLE_ISH_RUNTIME
+            Text("Picked folders are authorized under /var/minis/mounts/<name>. You can browse them in Browse Files and let the assistant read or write them, just like /var/minis/shared. Up to 10 folders can be added at a time.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            #else
             Text("Picked folders are bind-mounted at /var/minis/mounts/<name>. You can browse them in Browse Files and read/write them directly from the iSH shell, just like /var/minis/shared. Up to 10 folders can be mounted at a time.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            #endif
         }
     }
 }
@@ -367,11 +383,19 @@ private struct AddMountSheet: View {
                     Toggle(isOn: $allowWrite) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Allow writes")
+                            #if DISABLE_ISH_RUNTIME
+                            Text(allowWrite
+                                ? AppLocalized("Assistant and Files browser can modify files in this folder.")
+                                : AppLocalized("This mount will be exposed as read-only. Useful for reference vaults you don't want the AI to touch."))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            #else
                             Text(allowWrite
                                 ? AppLocalized("AI, shell, and Files browser can modify files in this mount.")
                                 : AppLocalized("This mount will be exposed as read-only. Useful for reference vaults you don't want the AI to touch."))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+                            #endif
                         }
                     }
                 } header: {

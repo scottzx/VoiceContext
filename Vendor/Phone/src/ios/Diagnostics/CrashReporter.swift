@@ -421,7 +421,11 @@ final class CrashReporter: NSObject, MXMetricManagerSubscriber {
         marker["memoryMB"] = currentMemoryMB()
         marker["memoryFreeMB"] = systemFreeMB()
         marker["activeSessionCount"] = SessionActivityTracker.shared.activeSessions.count
+        #if DISABLE_ISH_RUNTIME
+        marker["runningShellCommand"] = false
+        #else
         marker["runningShellCommand"] = ShellCommandRingBuffer.hasRunningCommand
+        #endif
         // [T-ios-bgkeepalive-diag] Two DIFFERENT signals, previously
         // conflated into one misleading "BG task active" line:
         //   keepAliveIntent — BackgroundKeepAliveManager.isActive, i.e. "we WANT
@@ -463,6 +467,7 @@ final class CrashReporter: NSObject, MXMetricManagerSubscriber {
         if let p = api.provider { marker["lastAPIProvider"] = p }
         if let m = api.model { marker["lastAPIModel"] = m }
 
+        #if !DISABLE_ISH_RUNTIME
         let shellSnap = ShellCommandRingBuffer.syncSnapshot
         let timeFmt = DateFormatter()
         timeFmt.dateFormat = "HH:mm:ss"
@@ -482,6 +487,7 @@ final class CrashReporter: NSObject, MXMetricManagerSubscriber {
             if entry.exitCode == nil, entry.exitedAt != nil { d["aborted"] = true }
             return d
         }
+        #endif
 
         let registry = BrowserTabPoolRegistry.shared
         marker["webViewTotalTabs"] = registry.totalLiveTabs()
@@ -1350,6 +1356,7 @@ extension CrashReporter {
         }
         if cpu > 0 { lastHeartbeatCPU = (cpu, now) }
         hb["thermal"] = Self.thermalName(ProcessInfo.processInfo.thermalState)
+        #if !DISABLE_ISH_RUNTIME
         let kernel = ISHKernel.shared
         if kernel.isBooted {
             hb["governor"] = kernel.backgroundCPUGovernorStatus()
@@ -1362,6 +1369,7 @@ extension CrashReporter {
                  "session": String(e.sessionId.prefix(8)),
                  "runningForS": Int(now.timeIntervalSince(e.startedAt))]
             }
+        #endif
         hb["logTail"] = logRingSnapshot()
         guard let data = try? JSONSerialization.data(withJSONObject: hb) else { return }
         try? data.write(to: Self.heartbeatURL, options: .atomic)

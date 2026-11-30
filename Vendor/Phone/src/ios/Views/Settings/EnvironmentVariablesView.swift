@@ -31,12 +31,27 @@ struct EnvironmentVariablesView: View {
             Section {
                 Toggle("Privacy Mode", isOn: $privacy.enabled)
             } footer: {
+                #if DISABLE_ISH_RUNTIME
+                Text("When enabled, any stored variable value that appears in tool or MCP output is replaced with a masked form (e.g. `sk-1********ajhks`) before reaching the model. Values shorter than 8 characters become all `*`. The user-visible output in chat is unchanged.")
+                #else
                 Text("When enabled, any environment variable value that appears in shell-execute output is replaced with a masked form (e.g. `sk-1********ajhks`) before reaching the model. Values shorter than 8 characters become all `*`. The user-visible output in chat is unchanged.")
+                #endif
             }
 
             if store.entries.isEmpty {
                 Section {
                     VStack(spacing: 8) {
+                        #if DISABLE_ISH_RUNTIME
+                        Image(systemName: "key.horizontal")
+                            .font(.largeTitle)
+                            .foregroundStyle(.secondary)
+                        Text("No Environment Variables")
+                            .font(.headline)
+                        Text("Add API keys, tokens, or secrets that can be referenced with `$$VARNAME` placeholders in remote MCP servers and tools.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                        #else
                         Image(systemName: "terminal")
                             .font(.largeTitle)
                             .foregroundStyle(.secondary)
@@ -46,6 +61,7 @@ struct EnvironmentVariablesView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
+                        #endif
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 20)

@@ -348,9 +348,11 @@ private struct ChatTrailingMenu: View, Equatable {
                 Divider()
             }
 
+            #if !DISABLE_ISH_RUNTIME
             Button { onOpenTerminal() } label: {
                 Label(AppLocalized("Open Terminal"), systemImage: "terminal")
             }
+            #endif
 
             Button { onOpenBrowser() } label: {
                 Label(AppLocalized("Open Browser"), systemImage: "globe")
@@ -685,6 +687,14 @@ struct ChatTrailingMenuButton: UIViewRepresentable {
             ]))
         }
 
+        #if DISABLE_ISH_RUNTIME
+        groups.append(UIMenu(options: .displayInline, children: [
+            UIAction(title: AppLocalized("Open Browser"),
+                     image: UIImage(systemName: "globe")) { _ in coordinator.parent.onOpenBrowser() },
+            UIAction(title: AppLocalized("Browse Chat Files"),
+                     image: UIImage(systemName: "folder")) { _ in coordinator.parent.onBrowseFiles() },
+        ]))
+        #else
         groups.append(UIMenu(options: .displayInline, children: [
             UIAction(title: AppLocalized("Open Terminal"),
                      image: UIImage(systemName: "terminal")) { _ in coordinator.parent.onOpenTerminal() },
@@ -693,6 +703,7 @@ struct ChatTrailingMenuButton: UIViewRepresentable {
             UIAction(title: AppLocalized("Browse Chat Files"),
                      image: UIImage(systemName: "folder")) { _ in coordinator.parent.onBrowseFiles() },
         ]))
+        #endif
 
         var sessionGroup: [UIMenuElement] = [
             UIAction(title: AppLocalized("Skills in Session"),

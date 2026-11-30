@@ -309,6 +309,7 @@ extension ContentView {
         ToolbarItem(placement: .topBarTrailing) {
             if !isSelecting {
                 Menu {
+                    #if !DISABLE_ISH_RUNTIME
                     Button {
                         showTerminal = true
                     } label: {
@@ -320,6 +321,7 @@ extension ContentView {
                         Label("Rootfs Management", systemImage: "externaldrive")
                     }
                     Divider()
+                    #endif
                     Button {
                         activeToolSheet = .browser
                     } label: {

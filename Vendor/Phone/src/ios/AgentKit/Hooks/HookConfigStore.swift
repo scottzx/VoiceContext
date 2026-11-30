@@ -50,10 +50,12 @@ final class HookConfigStore: ObservableObject {
         AIChatViewModel.minisConfigRoot.appendingPathComponent("hooks", isDirectory: true)
     }
 
+    #if !DISABLE_ISH_RUNTIME
     private var rootfsMirrorDir: URL {
         let documents = fm.urls(for: .documentDirectory, in: .userDomainMask)[0]
         return documents.appendingPathComponent("alpine-rootfs/data/var/minis/config/hooks")
     }
+    #endif
 
     /// `global.json`, `agents/<id>.json`, `sessions/<id>.json`.
     private func relativePath(scope: HookScope, id: String?) -> String {
@@ -157,8 +159,10 @@ final class HookConfigStore: ObservableObject {
     /// Best-effort: the sandbox copy is a convenience for the agent, never the
     /// source of truth, so a failure here must not fail the save.
     private func mirrorToRootfs(data: Data, relativePath: String) {
+        #if !DISABLE_ISH_RUNTIME
         let url = rootfsMirrorDir.appendingPathComponent(relativePath)
         try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? data.write(to: url, options: .atomic)
+        #endif
     }
 }

@@ -91,7 +91,11 @@ extension AIChatView {
             onClearChat: { showClearChatConfirm = true },
             onForceSync: { runForceSync() },
             onForcePull: { showForcePullConfirm = true },
-            onOpenTerminal: { showTerminal = true },
+            onOpenTerminal: {
+                #if !DISABLE_ISH_RUNTIME
+                showTerminal = true
+                #endif
+            },
             onOpenBrowser: { showBrowserSheet = true },
             onBrowseFiles: { showFileBrowser = true },
             onSkills: { showSessionSkills = true },

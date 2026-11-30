@@ -24,7 +24,42 @@ enum DebugMethodRegistry {
         let example: [String: Any]
     }
 
-    static let methods: [MethodSpec] = [
+    static let methods: [MethodSpec] = {
+        var list: [MethodSpec] = baseMethods
+        #if !DISABLE_ISH_RUNTIME
+        list.append(contentsOf: ishMethods)
+        #endif
+        return list
+    }()
+
+    #if !DISABLE_ISH_RUNTIME
+    private static let ishMethods: [MethodSpec] = [
+        MethodSpec(
+            name: "debug.shellExecute",
+            description: "Run a shell command inside the iSH guest and return captured stdout/stderr + exit code. Synchronous: blocks until the process exits or the timeout fires. Intended for automated debugging — not interactive use. Set stdinScript=true to mirror the agent's shell_execute tool path (sh with no argv, script fed via stdin pipe) for comparison testing.",
+            params: [
+                ParamSpec(name: "command", type: "string", required: true, default: nil, description: "Shell command passed to /bin/sh -c (default) or fed via stdin pipe when stdinScript=true."),
+                ParamSpec(name: "timeout", type: "number", required: false, default: 60, description: "Max wait time in seconds. Clamped to [1, 600]."),
+                ParamSpec(name: "stdinScript", type: "bool", required: false, default: false, description: "When true, run /bin/sh with no argv and feed command via stdin pipe. Mirrors ISHExecutionCoordinator.runCommand path used by the LLM agent. Required for sessionId routing."),
+                ParamSpec(name: "env", type: "object", required: false, default: nil, description: "Optional map of environment overrides passed to the child process."),
+                ParamSpec(name: "sessionId", type: "string", required: false, default: nil, description: "Stamp the spawned shell's task group with this session's fs_context, so /var/minis/{offloads,attachments,workspace,browser} route to that session's host bucket. Requires stdinScript=true. Omit for the default global view (fs_context=0)."),
+            ],
+            returns: "{exitCode, pid, error, stdout, stderr, duration, timedOut}",
+            example: ["command": "ls /var/minis/workspace", "timeout": 30, "stdinScript": true, "sessionId": "ABC123..."]
+        ),
+        MethodSpec(
+            name: "debug.rootfs.reset",
+            description: "Delete the iSH rootfs so the next COLD launch reinstalls a clean copy. Recovers a mount wedged by heavy apk churn (processCreationFailed). Returns relaunchRequired=true; the caller must kill + cold-launch the app afterward. DEBUG only.",
+            params: [
+                ParamSpec(name: "keepUserData", type: "bool", required: false, default: true, description: "Back up /root before deleting (restored on reinstall)."),
+            ],
+            returns: "{reset, keepUserData, backupPath?, relaunchRequired, note}",
+            example: ["keepUserData": false]
+        ),
+    ]
+    #endif
+
+    private static let baseMethods: [MethodSpec] = [
         MethodSpec(
             name: "rpc.discover",
             description: "Return the full list of supported methods with parameter schemas and examples.",
@@ -160,19 +195,6 @@ enum DebugMethodRegistry {
             ],
             returns: "{ok, deleted, id, allServerIds}",
             example: ["id": "blender-mcp"]
-        ),
-        MethodSpec(
-            name: "debug.shellExecute",
-            description: "Run a shell command inside the iSH guest and return captured stdout/stderr + exit code. Synchronous: blocks until the process exits or the timeout fires. Intended for automated debugging — not interactive use. Set stdinScript=true to mirror the agent's shell_execute tool path (sh with no argv, script fed via stdin pipe) for comparison testing.",
-            params: [
-                ParamSpec(name: "command", type: "string", required: true, default: nil, description: "Shell command passed to /bin/sh -c (default) or fed via stdin pipe when stdinScript=true."),
-                ParamSpec(name: "timeout", type: "number", required: false, default: 60, description: "Max wait time in seconds. Clamped to [1, 600]."),
-                ParamSpec(name: "stdinScript", type: "bool", required: false, default: false, description: "When true, run /bin/sh with no argv and feed command via stdin pipe. Mirrors ISHExecutionCoordinator.runCommand path used by the LLM agent. Required for sessionId routing."),
-                ParamSpec(name: "env", type: "object", required: false, default: nil, description: "Optional map of environment overrides passed to the child process."),
-                ParamSpec(name: "sessionId", type: "string", required: false, default: nil, description: "Stamp the spawned shell's task group with this session's fs_context, so /var/minis/{offloads,attachments,workspace,browser} route to that session's host bucket. Requires stdinScript=true. Omit for the default global view (fs_context=0)."),
-            ],
-            returns: "{exitCode, pid, error, stdout, stderr, duration, timedOut}",
-            example: ["command": "ls /var/minis/workspace", "timeout": 30, "stdinScript": true, "sessionId": "ABC123..."]
         ),
         MethodSpec(
             name: "debug.chatSearch",
@@ -765,15 +787,6 @@ enum DebugMethodRegistry {
             ],
             returns: "{enabled}",
             example: ["enabled": true]
-        ),
-        MethodSpec(
-            name: "debug.rootfs.reset",
-            description: "Delete the iSH rootfs so the next COLD launch reinstalls a clean copy. Recovers a mount wedged by heavy apk churn (processCreationFailed). Returns relaunchRequired=true; the caller must kill + cold-launch the app afterward. DEBUG only.",
-            params: [
-                ParamSpec(name: "keepUserData", type: "bool", required: false, default: true, description: "Back up /root before deleting (restored on reinstall)."),
-            ],
-            returns: "{reset, keepUserData, backupPath?, relaunchRequired, note}",
-            example: ["keepUserData": false]
         ),
         MethodSpec(
             name: "debug.logs.list",

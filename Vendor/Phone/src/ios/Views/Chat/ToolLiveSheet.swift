@@ -950,7 +950,9 @@ struct ToolLiveSheet: View {
 
     @State private var browserSnapshot: UIImage?
     @State private var snapshotTimer: Timer?
+    #if !DISABLE_ISH_RUNTIME
     @State private var showTerminal = false
+    #endif
 
     @State private var navCopyDone = false
     /// Incremented when the current block publishes changes, forcing SwiftUI to re-render.
@@ -1370,6 +1372,7 @@ struct ToolLiveSheet: View {
                     .accessibilityLabel(AppLocalized("Open live agent conversation"))
                     .accessibilityIdentifier("agentTranscriptButton")
                 } else {
+                    #if !DISABLE_ISH_RUNTIME
                     Button { showTerminal = true } label: {
                         toolIcon
                             .font(.system(size: 14))
@@ -1378,6 +1381,14 @@ struct ToolLiveSheet: View {
                             .background(ChatColors.secondaryBg)
                             .clipShape(Circle())
                     }
+                    #else
+                    toolIcon
+                        .font(.system(size: 14))
+                        .foregroundStyle(ChatColors.primaryText)
+                        .frame(width: 32, height: 32)
+                        .background(ChatColors.secondaryBg)
+                        .clipShape(Circle())
+                    #endif
                 }
             }
 
@@ -1385,6 +1396,7 @@ struct ToolLiveSheet: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .background(Color(UIColor.systemBackground))
+        #if !DISABLE_ISH_RUNTIME
         .fullScreenCover(isPresented: $showTerminal) {
             NavigationStack {
                 // Pre-fill the shell command the tool is currently running,
@@ -1397,8 +1409,10 @@ struct ToolLiveSheet: View {
                 )
             }
         }
+        #endif
     }
 
+    #if !DISABLE_ISH_RUNTIME
     /// Command to pre-fill in the terminal when the top-right terminal button
     /// is tapped. Only shell_execute tools carry a runnable command; all other
     /// tool kinds fall through to no pre-fill so the terminal just opens on a
@@ -1409,6 +1423,7 @@ struct ToolLiveSheet: View {
         }
         return nil
     }
+    #endif
 
     /// Tool name + truncated parameters for the nav bar subtitle.
     private var navToolDetail: String {
@@ -1521,8 +1536,17 @@ struct ToolLiveSheet: View {
                 fileDiffContent()
             case .fileWriteTool(let path), .fileReadTool(let path):
                 // Try reading actual file content from disk
+                #if DISABLE_ISH_RUNTIME
+                let diskContent: String = {
+                    guard let hostURL = WorkspacePathRouter.shared.hostURL(forPathOrURL: path, sessionId: sessionId) else {
+                        return ""
+                    }
+                    return (try? String(contentsOf: hostURL, encoding: .utf8)) ?? ""
+                }()
+                #else
                 let hostURL = RootfsManager.shared.dataPath.appendingPathComponent(String(path.dropFirst()))
                 let diskContent = (try? String(contentsOf: hostURL, encoding: .utf8)) ?? ""
+                #endif
                 if !diskContent.isEmpty {
                     fileEditorContent(diskContent, toolResult: block.content)
                 } else {

@@ -258,11 +258,13 @@ class StorageManagementViewModel: ObservableObject {
             // line rather than being folded into "other".
             for (rel, size) in self.entries(under: documentsURL) {
                 total += size
+                #if !DISABLE_ISH_RUNTIME
                 if rel.hasPrefix("alpine-rootfs/") || rel == "alpine-rootfs" {
                     shell += size
                 } else if rel.hasPrefix(".alpine-rootfs-broken-") {
                     staleRootfs += size
                 }
+                #endif
                 // anything else in Documents falls through to `other`
             }
 
@@ -454,7 +456,9 @@ class StorageManagementViewModel: ObservableObject {
     private func sessionsInUse() -> Set<String> {
         var inUse = SessionActivityTracker.shared.activeSessions
         if let open = AIChatViewModel.activeSessionId { inUse.insert(open) }
+        #if !DISABLE_ISH_RUNTIME
         if let mounted = ISHExecutionCoordinator.mountedSessionIdSnapshot { inUse.insert(mounted) }
+        #endif
         return inUse
     }
 
@@ -590,7 +594,9 @@ struct StorageManagementView: View {
     private var storageContent: some View {
         List {
             Section {
+                #if !DISABLE_ISH_RUNTIME
                 storageRow(icon: "terminal", color: .gray, label: "Shell Container", value: vm.format(vm.shellContainerSize))
+                #endif
                 storageRow(icon: "cylinder", color: .blue, label: "Chat Database", value: vm.format(vm.chatDatabaseSize))
                 storageRow(icon: "doc", color: .indigo, label: "Session Files", value: vm.format(vm.totalSessionSize))
                 storageRow(icon: "doc.text", color: .orange, label: "Logs & Caches", value: vm.format(vm.logsAndCachesSize))
@@ -716,9 +722,11 @@ struct StorageManagementView: View {
         if vm.orphanedSessionSize > 0 {
             storageRow(icon: "questionmark.folder", color: .brown, label: "Orphaned Session Files", value: vm.format(vm.orphanedSessionSize))
         }
+        #if !DISABLE_ISH_RUNTIME
         if vm.staleRootfsSize > 0 {
             storageRow(icon: "exclamationmark.triangle", color: .red, label: "Stale Shell Leftovers", value: vm.format(vm.staleRootfsSize))
         }
+        #endif
         // [T-storage-orphan-cleanup] Was folded into "orphaned".
         if vm.sharedDataSize > 0 {
             storageRow(icon: "square.stack.3d.up", color: .purple, label: "Skills, Memory & Shared Files", value: vm.format(vm.sharedDataSize))
