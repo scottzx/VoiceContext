@@ -46,16 +46,38 @@ enum ChatHistorySearchTool {
         )
     }
 
-    /// Run one call and format what the model sees back.
+    /// Upper bound for an orchestrator, which reads results into its own
+    /// long-lived transcript.
+    static let ownConversationsMaxResults = 5
+
+    /// The form a host may grant an orchestrator: only its own conversations,
+    /// few and short hits, so a lookup costs its transcript little.
+    static var ownConversationsDefinition: AgentToolDefinition {
+        AgentToolDefinition(
+            name: name,
+            description: "Search your own past conversations with the user by keyword, including ones that have been compacted out of your context. Use it when the user refers to something said before that you no longer see: what they decided, preferred, or asked you to remember. Returns at most \(ownConversationsMaxResults) short, dated snippets. Matching is by substring, not meaning: if nothing comes back, try once more with a synonym or the shorter words the user would actually have said.",
+            parameters: [
+                "tool_title": AgentToolParam(type: .string, description: "A concise 5-10 word summary of what this tool call does, shown to the user (e.g. '搜索之前聊过的日程'). Use the same language as the user."),
+                "keywords": AgentToolParam(type: .string, description: "Space-separated words that must ALL appear in a matching message. One to three specific terms in the conversation's language work best."),
+                "since": AgentToolParam(type: .string, description: "Only messages on or after this date, as YYYY-MM-DD."),
+                "until": AgentToolParam(type: .string, description: "Only messages on or before this date, as YYYY-MM-DD."),
+            ],
+            required: ["tool_title", "keywords"],
+            propertyOrdering: ["tool_title", "keywords", "since", "until"]
+        )
+    }
+
+    /// Run one call and format what the model sees back. `ownConversationsOnly`
+    /// enforces the orchestrator form whatever arguments the model sends.
     @MainActor
-    static func handle(input: [String: Any], callerAgentId: String?) async -> String {
+    static func handle(input: [String: Any], callerAgentId: String?, ownConversationsOnly: Bool = false) async -> String {
         let keywords = stringList(input["keywords"])
         guard !keywords.isEmpty else {
             return "Error: `keywords` is required — at least one word to look for."
         }
 
         let scope: ChatStore.ChatHistoryScope
-        switch (input["scope"] as? String)?.lowercased() ?? "all" {
+        switch ownConversationsOnly ? "this_agent" : (input["scope"] as? String)?.lowercased() ?? "all" {
         case "this_agent":
             guard let callerAgentId else {
                 return "Error: this task is not attached to an assistant, so 'this_agent' has nothing to scope to. Use scope 'all'."
@@ -73,13 +95,16 @@ enum ChatHistorySearchTool {
             scope = .all
         }
 
-        let limit = min(max(intValue(input["limit"]) ?? 10, 1), maxResults)
+        let limit = ownConversationsOnly
+            ? ownConversationsMaxResults
+            : min(max(intValue(input["limit"]) ?? 10, 1), maxResults)
         let hits = await ChatStore.shared.searchChatHistory(
             keywords: keywords,
             scope: scope,
             limit: limit,
             startDate: date(input["since"]),
-            endDate: date(input["until"])
+            endDate: date(input["until"]),
+            snippetLength: ownConversationsOnly ? 200 : 400
         )
 
         guard !hits.isEmpty else {

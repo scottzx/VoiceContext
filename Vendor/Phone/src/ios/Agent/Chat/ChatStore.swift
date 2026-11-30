@@ -155,6 +155,10 @@ actor ChatStore {
 
     let dbURL: URL
 
+    /// True once the trigram index over message text exists in this database.
+    /// Search uses it only after the one-shot backfill has also finished.
+    var messageTextIndexCreated = false
+
     // [T-ios-listsessions-cache] Cache the last listSessions() result and only
     // recompute when a mutation that can change the list has fired. listSessions
     // parses every session's parts_json into fresh preview Strings (~1772 String
@@ -749,8 +753,83 @@ actor ChatStore {
         """)
         exec("CREATE INDEX IF NOT EXISTS idx_webapp_shortcuts_created ON webapp_shortcuts(created_at DESC)")
 
+        createMessageTextIndex()
         purgeUnusableSessionRows()
     }
+
+    /// Message text for search_chat_history, kept in step with `messages` by
+    /// triggers so every write path (sync included) indexes without Swift
+    /// changes. The trigram index serves terms of 3+ characters; shorter
+    /// terms scan the plain text, which still avoids parsing parts_json.
+    ///
+    /// The FTS table is created first: if this SQLite lacks FTS5 or trigram,
+    /// no triggers are installed, so message writes never depend on it and
+    /// search keeps its LIKE query.
+    private func createMessageTextIndex() {
+        let fts = """
+            CREATE VIRTUAL TABLE IF NOT EXISTS message_text_fts USING fts5(
+                text, content='message_text', content_rowid='id', tokenize='trigram'
+            )
+            """
+        guard sqlite3_exec(db, fts, nil, nil, nil) == SQLITE_OK else {
+            logger.error("message_text_fts unavailable: \(String(cString: sqlite3_errmsg(self.db)))")
+            return
+        }
+        exec("""
+            CREATE TABLE IF NOT EXISTS message_text (
+                id          INTEGER PRIMARY KEY,
+                message_id  TEXT NOT NULL UNIQUE,
+                session_id  TEXT NOT NULL,
+                created_at  REAL NOT NULL,
+                text        TEXT NOT NULL
+            )
+        """)
+        exec("""
+            CREATE TRIGGER IF NOT EXISTS message_text_ai AFTER INSERT ON message_text BEGIN
+                INSERT INTO message_text_fts(rowid, text) VALUES (new.id, new.text);
+            END
+        """)
+        exec("""
+            CREATE TRIGGER IF NOT EXISTS message_text_ad AFTER DELETE ON message_text BEGIN
+                INSERT INTO message_text_fts(message_text_fts, rowid, text) VALUES ('delete', old.id, old.text);
+            END
+        """)
+        // The delete first also covers INSERT OR REPLACE, whose implicit
+        // delete fires no trigger.
+        exec("""
+            CREATE TRIGGER IF NOT EXISTS messages_text_ai AFTER INSERT ON messages BEGIN
+                DELETE FROM message_text WHERE message_id = new.id;
+                \(Self.messageTextInsertSQL)
+            END
+        """)
+        exec("""
+            CREATE TRIGGER IF NOT EXISTS messages_text_au AFTER UPDATE OF parts_json, created_at ON messages BEGIN
+                DELETE FROM message_text WHERE message_id = old.id;
+                \(Self.messageTextInsertSQL)
+            END
+        """)
+        exec("""
+            CREATE TRIGGER IF NOT EXISTS messages_text_ad AFTER DELETE ON messages BEGIN
+                DELETE FROM message_text WHERE message_id = old.id;
+            END
+        """)
+        messageTextIndexCreated = true
+    }
+
+    /// Joins the new row's text parts. Paths are built from the keys of a
+    /// validated array, so malformed or unexpected parts_json yields no row
+    /// instead of an error that would abort the message write.
+    private static let messageTextInsertSQL: String = {
+        let doc = "(CASE WHEN json_valid(new.parts_json) AND json_type(new.parts_json) = 'array' THEN new.parts_json ELSE '[]' END)"
+        return """
+            INSERT INTO message_text(message_id, session_id, created_at, text)
+            SELECT new.id, new.session_id, new.created_at, t FROM (
+                SELECT group_concat(json_extract(\(doc), '$[' || key || '].value'), char(10)) AS t
+                  FROM json_each(\(doc))
+                 WHERE json_extract(\(doc), '$[' || key || '].type') = 'text')
+             WHERE t IS NOT NULL AND t != '';
+            """
+    }()
 
     /// [T-ios-listsessions-cstring-trap] Delete session rows whose primary key
     /// is NULL or empty.
@@ -905,6 +984,35 @@ actor ChatStore {
     func runDeferredMigrations() {
         backfillPartFlagsIfNeeded()
         cleanupV1ZombieDirtyRowsIfNeeded()
+        backfillMessageTextIfNeeded()
+    }
+
+    static let messageTextBackfillKey = "chatStore.messageTextBackfillV1Done"
+
+    /// One-shot fill of message_text for rows written before its triggers.
+    /// Search stays on the LIKE query until this has succeeded.
+    private func backfillMessageTextIfNeeded() {
+        guard messageTextIndexCreated,
+              !UserDefaults.standard.bool(forKey: Self.messageTextBackfillKey) else { return }
+        let sql = """
+            INSERT OR IGNORE INTO message_text(message_id, session_id, created_at, text)
+            SELECT id, session_id, created_at, t FROM (
+                SELECT id, session_id, created_at,
+                       (SELECT group_concat(json_extract(doc, '$[' || key || '].value'), char(10))
+                          FROM json_each(doc)
+                         WHERE json_extract(doc, '$[' || key || '].type') = 'text') AS t
+                  FROM (SELECT id, session_id, created_at,
+                               CASE WHEN json_valid(parts_json) AND json_type(parts_json) = 'array'
+                                    THEN parts_json ELSE '[]' END AS doc
+                          FROM messages))
+             WHERE t IS NOT NULL AND t != ''
+            """
+        if sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK {
+            UserDefaults.standard.set(true, forKey: Self.messageTextBackfillKey)
+            logger.info("message_text backfill done: \(sqlite3_changes(self.db)) row(s)")
+        } else {
+            logger.error("message_text backfill failed (will retry next launch): \(String(cString: sqlite3_errmsg(self.db)))")
+        }
     }
 
     /// One-shot cleanup: drop legacy v1 dirty rows that have a v2 counterpart.
@@ -1845,7 +1953,8 @@ actor ChatStore {
         scope: ChatHistoryScope = .all,
         limit: Int = 20,
         startDate: Date? = nil,
-        endDate: Date? = nil
+        endDate: Date? = nil,
+        snippetLength: Int = 400
     ) -> [ChatHistoryHit] {
         let terms = keywords
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -1856,8 +1965,12 @@ actor ChatStore {
         var textBindings: [String] = []
         var doubleBindings: [(Int32, Double)] = []
 
+        // The trigram index answers LIKE directly, so one predicate serves
+        // both indexed (3+ character) and scanned (shorter) terms.
+        let indexed = messageTextIndexCreated
+            && UserDefaults.standard.bool(forKey: Self.messageTextBackfillKey)
         for term in terms {
-            conditions.append("m.parts_json LIKE ?")
+            conditions.append(indexed ? "f.text LIKE ?" : "m.parts_json LIKE ?")
             textBindings.append("%\(term)%")
         }
 
@@ -1889,10 +2002,17 @@ actor ChatStore {
             bindIndex += 1
         }
 
+        let source = indexed
+            ? """
+              t.text
+              FROM message_text_fts f
+              JOIN message_text t ON t.id = f.rowid
+              JOIN messages m ON m.id = t.message_id
+              """
+            : "m.parts_json\n  FROM messages m"
         let sql = """
-            SELECT m.session_id, s.title, m.id, m.role, m.created_at, m.parts_json,
-                   s.agent_id, s.spawn_role, m.sender_agent_id
-              FROM messages m
+            SELECT m.session_id, s.title, m.id, m.role, m.created_at,
+                   s.agent_id, s.spawn_role, m.sender_agent_id, \(source)
               LEFT JOIN sessions s ON s.id = m.session_id
              WHERE \(conditions.joined(separator: " AND "))
              ORDER BY m.created_at DESC
@@ -1922,10 +2042,10 @@ actor ChatStore {
         }
 
         while sqlite3_step(stmt) == SQLITE_ROW {
-            let partsJSON = String(cString: sqlite3_column_text(stmt, 5))
-            let fullText = extractTextFromPartsJSON(partsJSON) ?? ""
+            let column = String(cString: sqlite3_column_text(stmt, 8))
+            let fullText = indexed ? column : extractTextFromPartsJSON(column) ?? ""
             guard !fullText.isEmpty else { continue }
-            let snippet = Self.keywordSnippet(from: fullText, keywords: terms, maxLength: 400)
+            let snippet = Self.keywordSnippet(from: fullText, keywords: terms, maxLength: snippetLength)
             guard !snippet.isEmpty else { continue }
 
             results.append(
@@ -1936,9 +2056,9 @@ actor ChatStore {
                     role: String(cString: sqlite3_column_text(stmt, 3)),
                     createdAt: Date(timeIntervalSince1970: sqlite3_column_double(stmt, 4)),
                     snippet: snippet,
-                    agentId: text(6),
-                    spawnRole: text(7),
-                    senderAgentId: text(8)
+                    agentId: text(5),
+                    spawnRole: text(6),
+                    senderAgentId: text(7)
                 )
             )
             if results.count >= limit { break }

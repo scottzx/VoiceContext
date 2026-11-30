@@ -78,16 +78,45 @@ final class DSHClient {
 
     func listSessions() async throws -> [DSHSessionSummary] {
         let value = DSHWire.object(try await rpc("session/list", arguments: ["_request": [:]]))
-        guard let items = value["items"] as? [[String: Any]] else { throw DSHClientError.invalidResponse }
-        return try items.filter { $0["origin"] as? String != "subagent" }.map { item in
-            guard let id = item["sessionId"] as? String, let timestamp = item["updatedAt"] as? Double else {
-                throw DSHClientError.invalidResponse
-            }
+        guard value["items"] != nil else { throw DSHClientError.invalidResponse }
+        return DSHWire.array(value["items"]).compactMap { item in
+            if item["origin"] as? String == "subagent" { return nil }
+            guard let id = item["sessionId"] as? String,
+                  let timestamp = DSHWire.milliseconds(item["updatedAt"]) else { return nil }
             let values = DSHWire.object(DSHWire.object(item["projections"])["values"])
+            let cwd = item["cwd"] as? String
             return DSHSessionSummary(id: id, title: values["title"] as? String ?? "",
                                      updatedAt: Date(timeIntervalSince1970: timestamp / 1000),
-                                     isRunning: item["running"] as? Bool ?? false, cwd: item["cwd"] as? String)
+                                     isRunning: item["running"] as? Bool ?? false,
+                                     cwd: cwd?.isEmpty == false ? cwd : nil)
         }
+    }
+
+    /// Archive membership is a workspace-registry set. `session/list` still
+    /// returns those rows; the phone splits them after this snapshot.
+    func listArchivedSessionIDs() async throws -> Set<String> {
+        if cookie == nil { try await authenticate() }
+        return try await withThrowingTaskGroup(of: Set<String>.self) { group in
+            group.addTask { try await self.readArchivedSessionIDsFromMux() }
+            group.addTask {
+                try await Task.sleep(nanoseconds: 15_000_000_000)
+                throw DSHClientError.invalidResponse
+            }
+            let ids = try await group.next()!
+            group.cancelAll()
+            return ids
+        }
+    }
+
+    func listAgentPresets() async throws -> [DSHAgentPreset] {
+        let value = DSHWire.object(try await rpc("agentPresets/list", arguments: [:]))
+        return DSHWire.array(value["presets"]).compactMap { item in
+            guard let id = item["id"] as? String, !id.isEmpty else { return nil }
+            return DSHAgentPreset(id: id, name: item["name"] as? String ?? "",
+                                   detail: item["description"] as? String ?? "",
+                                   isDefault: item["isDefault"] as? Bool ?? false,
+                                   order: item["order"] as? Int ?? 0)
+        }.sorted { $0.order < $1.order }
     }
 
     func createSession(cwd: String? = nil, agentPreset: String? = nil) async throws -> String {
@@ -404,6 +433,55 @@ final class DSHClient {
         let bytes = try DSHWire.data(value)
         guard let string = String(data: bytes, encoding: .utf8) else { throw DSHClientError.invalidResponse }
         try await socket.send(.string(string))
+    }
+
+    private func readArchivedSessionIDsFromMux() async throws -> Set<String> {
+        var url = URLComponents(url: endpoint("api/remote.mux"), resolvingAgainstBaseURL: false)!
+        url.scheme = baseURL.scheme == "https" ? "wss" : "ws"
+        guard let socketURL = url.url else { throw DSHClientError.invalidAddress }
+        let task = session.webSocketTask(with: authorizedRequest(socketURL))
+        task.maximumMessageSize = 16 * 1024 * 1024
+        task.resume()
+        defer { task.cancel(with: .normalClosure, reason: nil) }
+        try await sendFrame(DSHWire.open(streamID: "events", endpoint: "$events", arguments: [:]), on: task)
+        var openedWorkspace = false
+        while !Task.isCancelled {
+            let frame = try await receiveDecodedFrame(on: task)
+            guard let streamID = frame["streamId"] as? String, let type = frame["type"] as? String else {
+                throw DSHClientError.invalidResponse
+            }
+            if type == "error" {
+                let error = DSHWire.object(frame["error"])
+                throw DSHClientError.remote(error["code"] as? String ?? "gateway/internal",
+                                            error["message"] as? String ?? NSLocalizedString("远程请求失败", comment: "DSH remote chat"))
+            }
+            if type == "end" { throw DSHClientError.invalidResponse }
+            guard type == "item", let value = frame["value"] as? [String: Any] else {
+                throw DSHClientError.invalidResponse
+            }
+            if streamID == "events", !openedWorkspace, value["type"] as? String == "ready" {
+                openedWorkspace = true
+                try await sendFrame(DSHWire.open(streamID: "workspace", endpoint: "workspace/follow",
+                                                 arguments: [:]), on: task)
+                continue
+            }
+            if streamID == "workspace", let ids = DSHWire.archivedSessionIDs(in: value) {
+                return ids
+            }
+        }
+        throw DSHClientError.invalidResponse
+    }
+
+    private func receiveDecodedFrame(on socket: URLSessionWebSocketTask) async throws -> [String: Any] {
+        try Task.checkCancellation()
+        let message = try await socket.receive()
+        let data: Data
+        switch message {
+        case .data(let bytes): data = bytes
+        case .string(let string): data = Data(string.utf8)
+        @unknown default: throw DSHClientError.invalidResponse
+        }
+        return try DSHWire.decode(data)
     }
 
     private func applyControl(_ value: [String: Any], sessionID: String) {

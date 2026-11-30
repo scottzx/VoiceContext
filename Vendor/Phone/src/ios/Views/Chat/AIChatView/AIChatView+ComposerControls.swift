@@ -70,8 +70,10 @@ extension AIChatView {
     /// runtime demangle chokes on deep nested types otherwise.
     var inputBottomRow: AnyView {
         let row = HStack(spacing: 12) {
-            attachmentMenuButton
-            slashMenuButton
+            if !vm.isDSH {
+                attachmentMenuButton
+                slashMenuButton
+            }
             if vm.editingMessageIndex != nil { editExitButton }
             Spacer()
             // Mutually exclusive with editExitButton: while editing a past

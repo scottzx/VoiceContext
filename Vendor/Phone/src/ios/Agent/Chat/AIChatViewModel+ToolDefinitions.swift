@@ -136,8 +136,11 @@ extension AIChatViewModel {
         // A 总管 is deliberately left out for the same reason it has no shell:
         // twenty snippets of old conversation is exactly the bulk its
         // transcript exists to stay clear of. It dispatches the lookup instead.
+        // A host policy may still grant an orchestrator the narrow form.
         if policy == .standalone {
             tools.append(ChatHistorySearchTool.definition)
+        } else if runtimePolicy.allowedToolNames(noticeDriven: isNoticeDriven)?.contains(ChatHistorySearchTool.name) == true {
+            tools.append(ChatHistorySearchTool.ownConversationsDefinition)
         }
 
         // Heavy, transcript-polluting tools — everyone except orchestrators.

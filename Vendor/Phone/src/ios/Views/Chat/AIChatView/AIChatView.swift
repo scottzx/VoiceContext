@@ -491,6 +491,9 @@ struct AIChatView: View {
     /// True while unsent share-extension content is in the input bar.
     @State var hasInjectedShareContent = false
     @State var showModelPicker = false
+    @State var showDSHSessionSetup = false
+    @State var showDSHRename = false
+    @State var dshRenameText = ""
     /// Fork chat-mode picker on iOS 16, where Menu is not used.
     @State var showChatModeDialog = false
     @State var showThinkingLevelSheet = false
@@ -1277,6 +1280,18 @@ struct AIChatView: View {
                 }
             }
             .presentationDetents([.large])
+        }
+        .sheet(isPresented: $showDSHSessionSetup) {
+            NavigationStack { DSHSessionSetupView(vm: vm) }
+                .presentationDetents([.large])
+        }
+        .alert("会话名称", isPresented: $showDSHRename) {
+            TextField("名称", text: $dshRenameText)
+            Button("取消", role: .cancel) {}
+            Button("完成") {
+                let title = dshRenameText
+                Task { _ = await vm.renameDSHSession(title) }
+            }
         }
         .sheet(isPresented: $showTokenUsage) {
             TokenUsageSheet(vm: cached.vm)

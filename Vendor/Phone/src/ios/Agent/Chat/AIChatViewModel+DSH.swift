@@ -27,6 +27,7 @@ extension AIChatViewModel {
             dshConnected = true
             dshStatusText = service.name
             if let sessionId { followDSHSession(sessionId, client: client) }
+            Task { [weak self] in _ = await self?.loadDSHSessionChoices() }
             Task { [weak self] in
                 do {
                     let models = try await client.modelCatalog()
@@ -81,7 +82,11 @@ extension AIChatViewModel {
         guard let service = dshService, let client = dshClient,
               dshConnected, !isProcessing, !dshSending, !dshControlBusy else { return }
         let text = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, attachments.isEmpty else { return }
+        if !attachments.isEmpty {
+            errorMessage = AppLocalized("远程会话暂不能发送附件")
+            return
+        }
+        guard !text.isEmpty else { return }
         let generation = dshGeneration
         let requestID = UUID().uuidString
         let originalInput = inputText
@@ -105,7 +110,11 @@ extension AIChatViewModel {
             } catch {
                 guard self.dshGeneration == generation else { return }
                 self.isProcessing = false
-                self.errorMessage = AppLocalized("发送结果未确认，请核对会话后再发送。\n\(error.localizedDescription)")
+                // A create that already stored a session keeps that error. The
+                // draft and its choices stay put when nothing was stored.
+                if self.sessionId == nil || self.errorMessage == nil {
+                    self.errorMessage = AppLocalized("发送结果未确认，请核对会话后再发送。\n\(error.localizedDescription)")
+                }
             }
         }
     }
@@ -140,7 +149,7 @@ extension AIChatViewModel {
 
     func selectDSHModel(_ option: DSHModelOption, reasoningEffort: String? = nil) async -> Bool {
         guard let client = dshClient, let service = dshService, !isProcessing, !dshSending,
-              dshAgentPreset?.hasPrefix("oneagents-acp-") != true else { return false }
+              !dshUsesACP else { return false }
         return await performDSHControl { [weak self] in
             guard let self else { return }
             let id = try await self.ensureDSHSession(client: client, service: service)
@@ -197,10 +206,126 @@ extension AIChatViewModel {
         }
     }
 
+    func renameDSHSession(_ title: String) async -> Bool {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let client = dshClient, let sessionId else { return false }
+        guard !trimmed.isEmpty else {
+            errorMessage = AppLocalized("名称不能为空")
+            return false
+        }
+        let generation = dshGeneration
+        let renamed = await performDSHControl { [weak self] in
+            try await client.rename(sessionID: sessionId, title: trimmed)
+            guard let self, self.dshGeneration == generation else { return }
+            self.dshTitle = trimmed
+        }
+        return renamed
+    }
+
+    /// Loads preset names and recent directories for the session sheet.
+    /// A failed preset list keeps the previous roster and reports the server text.
+    func loadDSHSessionChoices() async -> (presetError: String?, directoriesFailed: Bool) {
+        guard let client = dshClient else { return (AppLocalized("未连接"), true) }
+        var presetError: String?
+        do {
+            dshPresets = try await client.listAgentPresets()
+        } catch {
+            presetError = error.localizedDescription
+        }
+        do {
+            let sessions = try await client.listSessions()
+            let archived = (try? await client.listArchivedSessionIDs()) ?? []
+            var seen = Set<String>()
+            dshRecentDirectories = sessions.sorted { $0.updatedAt > $1.updatedAt }.compactMap { session in
+                guard !archived.contains(session.id), let cwd = session.cwd, !cwd.isEmpty,
+                      seen.insert(cwd).inserted else { return nil }
+                return cwd
+            }
+            if let sessionId, dshCwd == nil {
+                dshCwd = sessions.first { $0.id == sessionId }?.cwd
+            }
+            return (presetError, false)
+        } catch {
+            return (presetError, true)
+        }
+    }
+
+    /// Writes a confirmed absolute path. Unconfirmed text never reaches `pendingCwd`.
+    @discardableResult
+    func useConfirmedDSHDirectory(_ raw: String) -> String? {
+        guard let path = DSHSessionPath.confirmedAbsolutePath(raw) else { return nil }
+        if sessionId == nil { pendingCwd = path }
+        return path
+    }
+
+    var dshUsesACP: Bool {
+        let id = sessionId == nil ? pendingPreset : (dshAgentPreset ?? "")
+        return id.hasPrefix("oneagents-acp-")
+    }
+
+    var dshHeaderPresetLine: String {
+        let id = sessionId == nil ? pendingPreset : (dshAgentPreset ?? pendingPreset)
+        if let preset = dshPresets.first(where: { $0.id == id }) { return preset.displayName }
+        return id.isEmpty ? "standard" : id
+    }
+
+    var dshDirectoryTitle: String {
+        if sessionId == nil {
+            guard let pendingCwd, !pendingCwd.isEmpty else { return "桌面默认目录" }
+            return DSHSessionPath.lastComponent(pendingCwd)
+        }
+        guard let dshCwd, !dshCwd.isEmpty else { return "目录" }
+        return DSHSessionPath.lastComponent(dshCwd)
+    }
+
+    var dshDirectoryAccessibilityValue: String {
+        if sessionId == nil { return pendingCwd ?? "桌面默认目录" }
+        return dshCwd ?? "目录"
+    }
+
+    var dshHeaderDirectoryLine: String {
+        guard !dshUsesACP, let model = dshModelSelection?.model, !model.isEmpty else { return dshDirectoryTitle }
+        return "\(dshDirectoryTitle) · \(model)"
+    }
+
+    private var dshCreateCwd: String? {
+        let value = pendingCwd?.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let value, !value.isEmpty else { return nil }
+        return value
+    }
+
+    private var dshCreatePreset: String {
+        let value = pendingPreset.trimmingCharacters(in: .whitespacesAndNewlines)
+        return value.isEmpty ? "standard" : value
+    }
+
     private func ensureDSHSession(client: DSHClient, service: DSHService) async throws -> String {
         if let sessionId { return sessionId }
-        let id = try await client.createSession()
+        let known = try? await client.listSessions()
+        let knownIDs = known.map { Set($0.map(\.id)) }
+        do {
+            let id = try await client.createSession(cwd: dshCreateCwd, agentPreset: dshCreatePreset)
+            var resolved = dshCreateCwd
+            if resolved == nil {
+                resolved = (try? await client.listSessions())?.first { $0.id == id }?.cwd
+            }
+            adoptDSHSession(id, cwd: resolved, client: client, service: service)
+            return id
+        } catch {
+            if let knownIDs,
+               let created = (try? await client.listSessions())?
+                .filter({ !knownIDs.contains($0.id) })
+                .sorted(by: { $0.updatedAt > $1.updatedAt }).first {
+                adoptDSHSession(created.id, cwd: created.cwd, client: client, service: service)
+                errorMessage = error.localizedDescription
+            }
+            throw error
+        }
+    }
+
+    private func adoptDSHSession(_ id: String, cwd: String?, client: DSHClient, service: DSHService) {
         sessionId = id
+        if let cwd, !cwd.isEmpty { dshCwd = cwd }
         ViewModelCache.shared.cacheDSHSession(self, serviceID: service.id, sessionID: id)
         if dshClient === client {
             Self.activeSessionId = ViewModelCache.dshKey(serviceID: service.id, sessionID: id)
@@ -210,7 +335,6 @@ extension AIChatViewModel {
             name: Notification.Name("Yima.dshSessionDidCreate"), object: id,
             userInfo: ["serviceID": service.id.uuidString, "draftID": draftId ?? ""]
         )
-        return id
     }
 
     private func applyDSHSnapshot(_ snapshot: DSHChatSnapshot) {

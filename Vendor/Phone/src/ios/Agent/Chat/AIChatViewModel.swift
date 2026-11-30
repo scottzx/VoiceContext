@@ -222,6 +222,13 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     @Published var dshACPConfiguration: [String: Any] = [:]
     @Published var dshModelSelection: DSHModelSelection?
     @Published var dshAgentPreset: String?
+    /// Nil means the desktop process's own directory. Set only before the first create.
+    @Published var pendingCwd: String?
+    @Published var pendingPreset = "standard"
+    /// Directory of an already created session, read back from the server.
+    @Published var dshCwd: String?
+    @Published var dshPresets: [DSHAgentPreset] = []
+    @Published var dshRecentDirectories: [String] = []
     @Published var dshHasMore = false
     @Published var dshSending = false
     @Published var dshConnected = false

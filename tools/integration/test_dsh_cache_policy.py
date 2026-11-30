@@ -10,12 +10,20 @@ lookup = source[source.index("    func get(for sessionId:"):source.index("    st
 remote = source[source.index("    static func dshKey("):source.index("    /// Create a fresh (uncached)")]
 fixture = '''import Foundation
 struct DSHService { var id: UUID; var name: String; var url: URL }
+struct DSHDraftSeed {
+    let serviceID: UUID
+    let cwd: String?
+    let preset: String
+    static var pending: DSHDraftSeed?
+}
 struct Logger { func info(_ value: String) {} }
 let logger = Logger()
 @MainActor final class AIChatViewModel {
     var dshService: DSHService?
     var sessionId: String?
     var draftId: String?
+    var pendingCwd: String?
+    var pendingPreset = "standard"
     var detachCount = 0
     var cancelCount = 0
     let vmInstanceId = UUID().uuidString
@@ -28,6 +36,7 @@ let logger = Logger()
     private var cache: [String: AIChatViewModel] = [:]
     private var dshDraftAliases: [String: String] = [:]
     private var lruOrder: [String] = []
+    private var poolKinds: [String: String] = [:]
     func touch(_ id: String) { lruOrder.removeAll { $0 == id }; lruOrder.append(id) }
     func evictIfOverCap() {}
     func seed(_ id: String, _ vm: AIChatViewModel) { cache[id] = vm }
@@ -69,6 +78,20 @@ checks = '''
                      "cache invalidation must never cancel remote work")
         cache.remove(sessionId: ViewModelCache.dshKey(serviceID: other.id, sessionID: "same"))
         precondition(isolated.detachCount == 1 && isolated.cancelCount == 0)
+        DSHDraftSeed.pending = DSHDraftSeed(serviceID: other.id, cwd: "/work", preset: "ptc")
+        let foreign = DSHService(id: UUID(), name: "Foreign", url: service.url)
+        let foreignDraft = cache.getOrCreateDSH(service: foreign, sessionID: nil, draftID: "foreign").vm
+        precondition(foreignDraft.pendingCwd == nil && foreignDraft.pendingPreset == "standard")
+        precondition(DSHDraftSeed.pending?.serviceID == other.id)
+        let seeded = cache.getOrCreateDSH(service: other, sessionID: nil, draftID: "seeded")
+        precondition(seeded.isNew && seeded.vm.pendingCwd == "/work" && seeded.vm.pendingPreset == "ptc")
+        precondition(DSHDraftSeed.pending == nil)
+        let blank = cache.getOrCreateDSH(service: other, sessionID: nil, draftID: "blank")
+        precondition(blank.vm.pendingCwd == nil && blank.vm.pendingPreset == "standard")
+        DSHDraftSeed.pending = DSHDraftSeed(serviceID: other.id, cwd: "/ignored", preset: "minimal")
+        let existing = cache.getOrCreateDSH(service: other, sessionID: "same-existing", draftID: "unused")
+        precondition(existing.vm.pendingCwd == nil && existing.vm.pendingPreset == "standard")
+        precondition(DSHDraftSeed.pending?.preset == "minimal")
         print("DSH cache identity and origin tests passed")
     }
 }

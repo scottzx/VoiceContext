@@ -52,7 +52,9 @@ extension AIChatView {
         // Using maxWidth here let short titles collapse to their intrinsic
         // width, which made "leading" alignment visually indistinguishable
         // from centered text.
-        titleView
+        Group {
+            if vm.isDSH { dshRemoteTitle } else { titleView }
+        }
             // The principal band's leading edge sits directly beside the
             // system back-button glass. Reserve a stable gutter so the title
             // never draws underneath that control while keeping the band's
@@ -180,6 +182,24 @@ extension AIChatView {
         #if DEBUG
         NavbarEvalStats.toolbarPass += 1
         #endif
+        if vm.isDSH {
+            return NavTitleKey(
+                sessionTitle: chatHeaderTitle,
+                canEditTitle: vm.sessionId != nil,
+                soulName: dshService?.name ?? "",
+                modelName: vm.dshHeaderPresetLine,
+                isGroupBound: false,
+                speedBadge: .standard,
+                resolvedText: vm.dshHeaderDirectoryLine,
+                hasBinding: false,
+                hasProviders: false,
+                showThinkingBadge: false,
+                thinkingLevelName: "",
+                fallbackTrigger: 0,
+                fallbackPulse: 0,
+                titleLocked: titleIsVisuallyLocked
+            )
+        }
         let display = SessionModelDisplay(store: configStore, draftGroupId: vm.initialGroupId)
         let resolved = display.resolvedDetail(for: vm.sessionId)
         return NavTitleKey(
@@ -199,6 +219,63 @@ extension AIChatView {
             fallbackPulse: fallbackPulseOpacity,
             titleLocked: titleIsVisuallyLocked
         )
+    }
+
+    /// Remote chats replace the local model rows. Preset and directory open the
+    /// session sheet. The remote model, when one is selected, stays on the
+    /// directory line. The model page itself stays in the more menu.
+    private var dshRemoteTitle: some View {
+        let legacyLayout = !ProcessInfo.processInfo.isiOSAppOnMac && {
+            if #available(iOS 26, *) { return false }
+            return true
+        }()
+        let title = chatHeaderTitle
+        return VStack(alignment: .leading, spacing: legacyLayout ? -3 : -2) {
+            Button {
+                guard vm.sessionId != nil else { return }
+                dshRenameText = vm.dshTitle.isEmpty ? title : vm.dshTitle
+                showDSHRename = true
+            } label: {
+                Text(title)
+                    .font(.system(size: legacyLayout ? 13 : 16, weight: .semibold))
+                    .foregroundStyle(ChatColors.primaryText)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+            .buttonStyle(.plain)
+            .disabled(vm.sessionId == nil)
+            .accessibilityLabel("会话名称")
+            .accessibilityValue(title)
+            .accessibilityHint(vm.sessionId == nil ? "会话创建后可以改名" : "改名")
+
+            Button { showDSHSessionSetup = true } label: {
+                HStack(spacing: 4) {
+                    Text(vm.dshHeaderPresetLine)
+                        .font(.caption2)
+                        .foregroundStyle(ChatColors.secondaryText)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 8, weight: .semibold))
+                        .foregroundStyle(ChatColors.tertiaryText)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("预设")
+            .accessibilityValue(vm.dshHeaderPresetLine)
+
+            Button { showDSHSessionSetup = true } label: {
+                Text(vm.dshHeaderDirectoryLine)
+                    .font(.system(size: 9))
+                    .foregroundStyle(ChatColors.secondaryText)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .padding(.bottom, legacyLayout ? 1 : 4)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("工作目录")
+            .accessibilityValue(vm.dshDirectoryAccessibilityValue)
+        }
     }
 
     private var titleView: some View {

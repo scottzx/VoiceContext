@@ -27,6 +27,12 @@ extension AIChatView {
     var trailingMenu: some View {
         if vm.isDSH {
             Menu {
+                Button { showDSHSessionSetup = true } label: {
+                    Label("目录和预设", systemImage: "folder")
+                }
+                Button { showModelPicker = true } label: {
+                    Label("远程模型", systemImage: "cpu")
+                }
                 Button {
                     Task { await vm.loadDSHSession() }
                 } label: { Label("重新连接", systemImage: "arrow.clockwise") }

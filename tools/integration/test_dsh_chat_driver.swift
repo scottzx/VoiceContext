@@ -61,6 +61,11 @@ struct Signal { func send() {} }
     var dshACPConfiguration: [String: Any] = [:]
     var dshModelSelection: DSHModelSelection?
     var dshAgentPreset: String?
+    var pendingCwd: String?
+    var pendingPreset = "standard"
+    var dshCwd: String?
+    var dshPresets: [DSHAgentPreset] = []
+    var dshRecentDirectories: [String] = []
     var dshHasMore = false
     var dshSending = false
     var dshConnected = false
@@ -107,13 +112,34 @@ struct Signal { func send() {} }
     var createCount = 0
     var loadOlderCount = 0
     var failSend = false
+    var failCreate = false
     var failApproval = false
     var selectedModel: String?
+    var createdCwd: String?
+    var createdPreset: String?
+    var didTryCreate = false
+    var sessionsAfterFailedCreate: [DSHSessionSummary] = []
+    var nextSessionID = "created"
     init(baseURL: URL, token: String) { Self.latest = self }
     func connect() async throws {}
     func disconnect() { continuation?.finish(); continuation = nil }
     func modelCatalog() async throws -> [DSHModelOption] { [] }
-    func createSession() async throws -> String { createCount += 1; return "created" }
+    func listAgentPresets() async throws -> [DSHAgentPreset] { [] }
+    var listedSessions: [DSHSessionSummary] = []
+    var archivedIDs: Set<String> = []
+    func listSessions() async throws -> [DSHSessionSummary] {
+        didTryCreate && failCreate ? sessionsAfterFailedCreate : listedSessions
+    }
+    func listArchivedSessionIDs() async throws -> Set<String> { archivedIDs }
+    func createSession(cwd: String? = nil, agentPreset: String? = nil) async throws -> String {
+        didTryCreate = true
+        createdCwd = cwd
+        createdPreset = agentPreset
+        if failCreate { throw DSHClientError.remote("BINARY_UNAVAILABLE", "missing binary") }
+        createCount += 1
+        return nextSessionID
+    }
+    func rename(sessionID: String, title: String) async throws {}
     func follow(sessionID: String) -> AsyncThrowingStream<DSHChatSnapshot, Error> {
         AsyncThrowingStream { continuation = $0 }
     }
@@ -628,6 +654,69 @@ struct Signal { func send() {} }
         draft.sendDSHMessage()
         await draft.currentTask?.value
         precondition(sender.createCount == 1 && sender.sendCount == 1 && draft.sessionId == "created" && draft.inputText.isEmpty)
+        precondition(sender.createdCwd == nil && sender.createdPreset == "standard", "a default new session names standard and omits cwd")
+        let chosen = AIChatViewModel()
+        chosen.dshService = service
+        chosen.draftId = "chosen"
+        chosen.pendingCwd = "/work/app"
+        chosen.pendingPreset = "ptc"
+        await chosen.loadDSHSession()
+        let chosenClient = DSHClient.latest!
+        chosenClient.nextSessionID = "created-chosen"
+        chosen.inputText = "go"
+        chosen.sendDSHMessage()
+        await chosen.currentTask?.value
+        precondition(chosen.sessionId == "created-chosen" && chosenClient.createdCwd == "/work/app" && chosenClient.createdPreset == "ptc")
+        let modelDraft = AIChatViewModel()
+        modelDraft.dshService = service
+        modelDraft.draftId = "model"
+        modelDraft.pendingCwd = "/work/model"
+        modelDraft.pendingPreset = "minimal"
+        await modelDraft.loadDSHSession()
+        let modelClient = DSHClient.latest!
+        modelClient.nextSessionID = "created-model"
+        let option = DSHModelOption(provider: "grok", model: "grok-4.7", name: "Grok", reasoningEfforts: [])
+        modelDraft.dshModels = [option]
+        let selected = await modelDraft.selectDSHModel(option)
+        precondition(selected)
+        precondition(modelClient.createdCwd == "/work/model" && modelClient.createdPreset == "minimal" && modelClient.selectedModel == "grok-4.7")
+        let blocked = AIChatViewModel()
+        blocked.dshService = service
+        await blocked.loadDSHSession()
+        let blockedClient = DSHClient.latest!
+        blocked.attachments = ["photo"]
+        blocked.inputText = "with file"
+        let createsBeforeAttachment = blockedClient.createCount
+        blocked.sendDSHMessage()
+        precondition(blocked.sessionId == nil && blocked.inputText == "with file" && blockedClient.createCount == createsBeforeAttachment)
+        precondition(blocked.errorMessage == AppLocalized("远程会话暂不能发送附件"))
+        precondition(DSHSessionPath.confirmedAbsolutePath("docs") == nil)
+        precondition(DSHSessionPath.confirmedAbsolutePath("  /work/app ") == "/work/app")
+        precondition(blocked.useConfirmedDSHDirectory("docs") == nil && blocked.pendingCwd == nil)
+        let failed = AIChatViewModel()
+        failed.dshService = service
+        failed.draftId = "failed"
+        await failed.loadDSHSession()
+        let failing = DSHClient.latest!
+        failing.failCreate = true
+        failing.sessionsAfterFailedCreate = [DSHSessionSummary(id: "orphan", title: "半成品", updatedAt: Date(), isRunning: false, cwd: "/tmp/orphan")]
+        failed.inputText = "break"
+        failed.sendDSHMessage()
+        await failed.currentTask?.value
+        precondition(failed.sessionId == "orphan" && failed.inputText == "break" && failing.createCount == 0)
+        precondition(failed.errorMessage?.contains("missing binary") == true)
+        let choices = AIChatViewModel()
+        choices.dshService = service
+        await choices.loadDSHSession()
+        let choiceClient = DSHClient.latest!
+        choiceClient.listedSessions = [
+            DSHSessionSummary(id: "arch", title: "旧", updatedAt: Date(timeIntervalSince1970: 200), isRunning: false, cwd: "/work/archived"),
+            DSHSessionSummary(id: "live", title: "新", updatedAt: Date(timeIntervalSince1970: 100), isRunning: false, cwd: "/work/active"),
+            DSHSessionSummary(id: "dup", title: "重复", updatedAt: Date(), isRunning: false, cwd: "/work/active")
+        ]
+        choiceClient.archivedIDs = ["arch"]
+        let loaded = await choices.loadDSHSessionChoices()
+        precondition(loaded.directoriesFailed == false && choices.dshRecentDirectories == ["/work/active"])
         precondition(ViewModelCache.shared.entries[ViewModelCache.dshKey(serviceID: service.id, sessionID: "created")] === draft)
         draft.isProcessing = false
         draft.inputText = "uncertain"

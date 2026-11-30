@@ -64,7 +64,7 @@ struct DSHModelPickerView: View {
     @State private var reasoningEffort = ""
     @Environment(\.dismiss) private var dismiss
 
-    private var usesACP: Bool { vm.dshAgentPreset?.hasPrefix("oneagents-acp-") == true }
+    private var usesACP: Bool { vm.dshUsesACP }
     private var selectedModel: DSHModelOption? {
         vm.dshModels.first { $0.id == selectedID }
     }
@@ -486,5 +486,160 @@ struct DSHReadOnlyToolSheet: View {
               let value = try? JSONSerialization.jsonObject(with: data),
               let formatted = try? JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys]) else { return nil }
         return String(data: formatted, encoding: .utf8)
+    }
+}
+
+/// Directory and preset chosen before the first `session/create`.
+/// An existing session can only open a new draft with another choice.
+struct DSHSessionSetupView: View {
+    @ObservedObject var vm: AIChatViewModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var selectedCwd: String?
+    @State private var selectedPreset = "standard"
+    @State private var customPath = ""
+    @State private var confirmCustomPath = false
+    @State private var presetError: String?
+    @State private var directoriesUnavailable = false
+    @State private var didPickPreset = false
+
+    private var startsNewSession: Bool { vm.sessionId != nil }
+    private var builtinPresets: [DSHAgentPreset] { vm.dshPresets.filter { !$0.isACP } }
+    private var acpPresets: [DSHAgentPreset] { vm.dshPresets.filter(\.isACP) }
+
+    var body: some View {
+        Form {
+            if let presetError {
+                Section { Text(presetError).foregroundStyle(.secondary) }
+            }
+            Section("工作目录") {
+                directoryRow(title: "桌面默认目录", cwd: nil, accessibility: "桌面默认目录")
+                if directoriesUnavailable && vm.dshRecentDirectories.isEmpty {
+                    Text("最近目录暂时读不出来。").foregroundStyle(.secondary)
+                }
+                ForEach(vm.dshRecentDirectories, id: \.self) { cwd in
+                    directoryRow(title: DSHSessionPath.lastComponent(cwd), cwd: cwd, accessibility: cwd)
+                }
+            }
+            Section("其他路径") {
+                TextField("Mac 上的绝对路径", text: $customPath)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .frame(minHeight: YimaDesign.Layout.hitTarget)
+                Button("使用此路径") { confirmCustomPath = true }
+                    .disabled(DSHSessionPath.confirmedAbsolutePath(customPath) == nil)
+                    .frame(minHeight: YimaDesign.Layout.hitTarget)
+            }
+            Section("预设") {
+                if vm.dshPresets.isEmpty && presetError == nil {
+                    Text("正在读取预设…").foregroundStyle(.secondary)
+                }
+                ForEach(builtinPresets) { preset in
+                    presetRow(preset)
+                }
+            }
+            if !acpPresets.isEmpty {
+                Section {
+                    ForEach(acpPresets) { preset in
+                        presetRow(preset, subtitle: "使用 Mac 上的对应程序")
+                    }
+                } header: {
+                    Text("ACP")
+                }
+            }
+        }
+        .navigationTitle("会话")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) {
+                if startsNewSession {
+                    Button("用此选择开新会话") { openNewDraft() }
+                } else {
+                    Button("完成") { dismiss() }
+                }
+            }
+        }
+        .confirmationDialog("使用此路径", isPresented: $confirmCustomPath, titleVisibility: .visible) {
+            Button("使用此路径") { applyCustomPath() }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("发送后将使用此路径。Mac 上没有这个目录时，会在 Mac 上创建它。")
+        }
+        .task { await reload() }
+        .tint(YimaDesign.Color.ink)
+        .appFontScale()
+        .accessibilityIdentifier("dshSessionSetup")
+    }
+
+    private func directoryRow(title: String, cwd: String?, accessibility: String) -> some View {
+        Button {
+            selectedCwd = cwd
+            if !startsNewSession { vm.pendingCwd = cwd }
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).foregroundStyle(.primary)
+                    if let cwd {
+                        Text(cwd).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+                Spacer()
+                if selectedCwd == cwd { Image(systemName: "checkmark") }
+            }
+            .frame(minHeight: YimaDesign.Layout.hitTarget)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityValue(accessibility)
+    }
+
+    private func presetRow(_ preset: DSHAgentPreset, subtitle: String? = nil) -> some View {
+        Button {
+            didPickPreset = true
+            selectedPreset = preset.id
+            if !startsNewSession { vm.pendingPreset = preset.id }
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(preset.displayName).foregroundStyle(.primary)
+                    if let subtitle {
+                        Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                if selectedPreset == preset.id { Image(systemName: "checkmark") }
+            }
+            .frame(minHeight: YimaDesign.Layout.hitTarget)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("预设")
+        .accessibilityValue(preset.displayName)
+    }
+
+    private func applyCustomPath() {
+        guard let path = vm.useConfirmedDSHDirectory(customPath) else { return }
+        selectedCwd = path
+    }
+
+    private func openNewDraft() {
+        guard let service = vm.dshService else { return }
+        var info: [String: Any] = ["preset": selectedPreset.isEmpty ? "standard" : selectedPreset]
+        if let selectedCwd, !selectedCwd.isEmpty { info["cwd"] = selectedCwd }
+        NotificationCenter.default.post(
+            name: Notification.Name("Yima.dshNewChatRequested"), object: service.id.uuidString, userInfo: info)
+        dismiss()
+    }
+
+    private func reload() async {
+        selectedCwd = vm.sessionId == nil ? vm.pendingCwd : vm.dshCwd
+        selectedPreset = vm.sessionId == nil ? vm.pendingPreset : (vm.dshAgentPreset ?? vm.pendingPreset)
+        let loaded = await vm.loadDSHSessionChoices()
+        presetError = loaded.presetError
+        directoriesUnavailable = loaded.directoriesFailed
+        if !didPickPreset, vm.sessionId == nil,
+           let preset = vm.dshPresets.first(where: \.isDefault), selectedPreset == "standard" {
+            selectedPreset = preset.id
+            vm.pendingPreset = preset.id
+        }
     }
 }

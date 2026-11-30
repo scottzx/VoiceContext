@@ -258,6 +258,11 @@ struct DSHProtocolTests {
         let open = DSHWire.open(streamID: "events", endpoint: "$events", arguments: [:])
         precondition(open.keys.sorted() == ["endpoint", "payload", "streamId", "type"])
         precondition(DSHWire.object(DSHWire.object(open["payload"])["args"]).isEmpty)
+        precondition(DSHWire.archivedSessionIDs(in: ["type": "baseline",
+            "value": ["archivedSessionIds": ["a", "b"], "pinnedSessionIds": ["p"]]]) == ["a", "b"])
+        precondition(DSHWire.archivedSessionIDs(in: ["type": "replace", "value": ["archivedSessionIds": []]]) == [])
+        precondition(DSHWire.archivedSessionIDs(in: ["type": "archived", "archivedSessionIds": ["c"]]) == ["c"])
+        precondition(DSHWire.archivedSessionIDs(in: ["type": "pinned", "pinnedSessionIds": ["p"]]) == nil)
         let response = try DSHWire.data(["type": "server-response", "rpcId": "expected", "result": ["ok": true, "value": ["accepted": true]]])
         let accepted = try DSHWire.response(response, requestID: "expected")
         precondition(DSHWire.object(accepted)["accepted"] as? Bool == true)
@@ -274,6 +279,7 @@ struct DSHProtocolTests {
         configuration.protocolClasses = [DSHFixtureProtocol.self]
         var calls: [String] = []
         var savedCookie: String?
+        var createRequests: [[String: Any]] = []
         DSHFixtureProtocol.respond = { request in
             calls.append(request.url!.path)
             if request.url!.path == "/connect" {
@@ -294,11 +300,24 @@ struct DSHProtocolTests {
                 result = true
             case "session/list":
                 precondition(args.keys.sorted() == ["_request"])
-                result = ["items": [["sessionId": "s", "updatedAt": 123000.0, "running": false, "blank": false,
-                                     "agentAvailable": true, "projections": ["values": ["title": "Example"]]]]]
+                result = ["items": [
+                    ["sessionId": "s", "updatedAt": 123000, "running": false, "blank": false,
+                     "agentAvailable": true, "cwd": "/work/app", "projections": ["values": ["title": "Example"]]],
+                    ["sessionId": "float", "updatedAt": 124000.0, "running": false, "cwd": "/tmp/float",
+                     "projections": ["values": ["title": "Float"]]],
+                    ["sessionId": "sub", "updatedAt": 125000, "origin": "subagent", "cwd": "/tmp/sub",
+                     "projections": ["values": ["title": "Sub"]]],
+                    ["sessionId": "bad", "running": false, "projections": ["values": ["title": "No date"]]]
+                ]]
             case "session/create":
-                precondition(DSHWire.object(args["request"])["cwd"] as? String == "/project")
-                result = ["sessionId": "new"]
+                createRequests.append(DSHWire.object(args["request"]))
+                result = ["sessionId": "new-\(createRequests.count)"]
+            case "agentPresets/list":
+                precondition(args.isEmpty)
+                result = ["presets": [
+                    ["id": "standard", "order": 1, "isDefault": true],
+                    ["id": "oneagents-acp-grok-build", "order": 2, "isDefault": false, "name": "ACP · Grok", "description": "grok"]
+                ]]
             case "session/prompt":
                 let prompt = DSHWire.object(args["request"])
                 precondition(prompt["requestId"] as? String == "stable-request")
@@ -320,10 +339,23 @@ struct DSHProtocolTests {
                                configuration: configuration)
         try await cached.connect()
         precondition(calls.last == "/api/session/canOpenWorkspacePath", "Cookie probes cannot scan conversation history")
+        precondition(DSHWire.milliseconds(123000) == 123000 && DSHWire.milliseconds(123000.0) == 123000)
+        precondition(DSHWire.milliseconds(true) == nil)
         let list = try await client.listSessions()
-        precondition(list.count == 1 && list[0].title == "Example" && list[0].updatedAt.timeIntervalSince1970 == 123)
-        let created = try await client.createSession(cwd: "/project")
-        precondition(created == "new")
+        precondition(list.map(\.id) == ["s", "float"])
+        precondition(list[0].title == "Example" && list[0].cwd == "/work/app")
+        precondition(list[0].updatedAt.timeIntervalSince1970 == 123)
+        precondition(list[1].updatedAt.timeIntervalSince1970 == 124 && list[1].cwd == "/tmp/float")
+        let created = try await client.createSession(cwd: "/project", agentPreset: "standard")
+        precondition(created == "new-1")
+        let defaults = try await client.createSession()
+        precondition(defaults == "new-2")
+        precondition(createRequests.count == 2)
+        precondition(createRequests[0]["cwd"] as? String == "/project" && createRequests[0]["agentPreset"] as? String == "standard")
+        precondition(createRequests[1]["cwd"] == nil && createRequests[1]["agentPreset"] == nil)
+        let presets = try await client.listAgentPresets()
+        precondition(presets.map(\.id) == ["standard", "oneagents-acp-grok-build"])
+        precondition(presets[0].isDefault && presets[0].displayName == "standard" && presets[1].displayName == "ACP · Grok" && presets[1].isACP)
         do { try await client.send(text: "Hello", sessionID: "s", requestID: "stable-request"); preconditionFailure("Expected network failure") }
         catch is URLError {}
         precondition(calls.filter { $0 == "/api/session/prompt" }.count == 1, "Uncertain admission must never resubmit")

@@ -264,6 +264,11 @@ extension ContentView {
     func handleDSHNewChatRequested(_ notification: Notification) {
         guard agentFilter == nil, let value = notification.object as? String,
               let id = UUID(uuidString: value), dshServices.services.contains(where: { $0.id == id }) else { return }
+        if let preset = notification.userInfo?["preset"] as? String, !preset.isEmpty {
+            DSHDraftSeed.pending = DSHDraftSeed(serviceID: id, cwd: notification.userInfo?["cwd"] as? String, preset: preset)
+        } else {
+            DSHDraftSeed.pending = nil
+        }
         selectChatSource(id)
         openSession(DSHSessionRoute.draft(serviceID: id).rawValue)
     }

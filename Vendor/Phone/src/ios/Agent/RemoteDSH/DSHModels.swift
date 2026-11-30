@@ -7,6 +7,7 @@ struct DSHSessionSummary: Identifiable {
     let updatedAt: Date
     let isRunning: Bool
     let cwd: String?
+    var isArchived: Bool = false
 }
 
 struct DSHSessionSearchResult: Identifiable {
@@ -125,6 +126,39 @@ struct DSHInteraction: Identifiable {
     let detail: String
     let questions: [DSHQuestion]
 }
+struct DSHAgentPreset: Identifiable, Equatable {
+    let id: String
+    let name: String
+    let detail: String
+    let isDefault: Bool
+    let order: Int
+
+    var displayName: String { name.isEmpty ? id : name }
+    var isACP: Bool { id.hasPrefix("oneagents-acp-") }
+}
+
+enum DSHSessionPath {
+    /// A Mac absolute path the user has already confirmed. Relative text is rejected
+    /// so a half-typed value cannot become the directory sent to session/create.
+    static func confirmedAbsolutePath(_ raw: String) -> String? {
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard value.hasPrefix("/") else { return nil }
+        return value
+    }
+
+    static func lastComponent(_ path: String) -> String {
+        URL(fileURLWithPath: path).lastPathComponent
+    }
+}
+
+/// Choices carried from an existing session into the next new draft.
+struct DSHDraftSeed {
+    let serviceID: UUID
+    let cwd: String?
+    let preset: String
+    static var pending: DSHDraftSeed?
+}
+
 struct DSHModelOption: Identifiable {
     var id: String { provider + "/" + model }
     let provider: String
@@ -169,6 +203,29 @@ enum DSHClientError: LocalizedError {
 enum DSHWire {
     static func object(_ value: Any?) -> [String: Any] { value as? [String: Any] ?? [:] }
     static func array(_ value: Any?) -> [[String: Any]] { value as? [[String: Any]] ?? [] }
+    /// Wire timestamps are integer milliseconds. JSONSerialization boxes them as
+    /// NSNumber/Int, so `as? Double` misses the live session/list payload.
+    static func milliseconds(_ value: Any?) -> Double? {
+        if value is Bool { return nil }
+        if let number = value as? NSNumber { return number.doubleValue }
+        return nil
+    }
+
+    /// Archive membership lives on `workspace/follow`, not on `session/list`.
+    /// Returns nil when the frame does not carry the archive set.
+    static func archivedSessionIDs(in frame: [String: Any]) -> Set<String>? {
+        let type = frame["type"] as? String
+        if type == "archived" { return stringSet(frame["archivedSessionIds"]) }
+        if type == "baseline" || type == "replace" {
+            return stringSet(object(frame["value"])["archivedSessionIds"])
+        }
+        if frame["archivedSessionIds"] != nil { return stringSet(frame["archivedSessionIds"]) }
+        return nil
+    }
+
+    static func stringSet(_ value: Any?) -> Set<String> {
+        Set(((value as? [Any]) ?? []).compactMap { $0 as? String }.filter { !$0.isEmpty })
+    }
     static func data(_ value: Any) throws -> Data { try JSONSerialization.data(withJSONObject: value) }
     static func decode(_ data: Data) throws -> [String: Any] {
         guard let value = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {

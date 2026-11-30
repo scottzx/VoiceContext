@@ -43,7 +43,7 @@ enum VoiceAgentConfiguration {
         for (source, meeting) in [("meeting_assistant", true), ("xiaolan_voice", false)] {
             AgentRuntimePolicies.register(source: source, policy: .init(
                 toolPolicyOverride: .orchestrator,
-                allowedTools: meeting ? common : common.union(["app_navigation", "app_present", "story_player", "yima_places"]),
+                allowedTools: meeting ? common : common.union(["app_navigation", "app_present", "story_player", "yima_places", ChatHistorySearchTool.name]),
                 noticeAllowedTools: ["answer_user"],
                 additionalTools: meeting ? [MeetingAppleTool.definition] : [MeetingAppleTool.definition, StoryPlayerTool.definition],
                 replyDelivery: reply, allowsLiteMode: false, allowsAutomaticSpeech: false,

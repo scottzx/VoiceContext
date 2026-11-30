@@ -1204,7 +1204,10 @@ extension AIChatViewModel {
         case ChatHistorySearchTool.name:
             // Pure read over minis.db — nothing outside this transcript
             // changes, so the formatted hits are the whole result.
-            let reply = await ChatHistorySearchTool.handle(input: toolArgs, callerAgentId: agentId)
+            let reply = await ChatHistorySearchTool.handle(
+                input: toolArgs, callerAgentId: agentId,
+                ownConversationsOnly: effectiveToolPolicy != .standalone
+            )
             if msgIdx < messages.count, blockIdx < messages[msgIdx].blocks.count {
                 messages[msgIdx].blocks[blockIdx].content = reply
             }

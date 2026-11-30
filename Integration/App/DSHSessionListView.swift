@@ -11,10 +11,12 @@ private final class DSHSessionListModel: ObservableObject {
     private let service: DSHService
     private var generation = UUID()
     private var activeQuery = ""
+    private var archivedIDs: Set<String> = []
+    private var didLoadArchive = false
 
     init(service: DSHService) { self.service = service }
 
-    func refresh() async {
+    func refresh(reloadArchive: Bool = false) async {
         guard !isLoading else { return }
         let run = generation
         isLoading = true
@@ -31,8 +33,16 @@ private final class DSHSessionListModel: ObservableObject {
             }
             guard let client else { return }
             let result = try await client.listSessions()
+            if reloadArchive || !didLoadArchive {
+                archivedIDs = (try? await client.listArchivedSessionIDs()) ?? archivedIDs
+                didLoadArchive = true
+            }
             guard generation == run, !Task.isCancelled else { return }
-            sessions = result.sorted { $0.updatedAt > $1.updatedAt }
+            sessions = result.map { session in
+                var row = session
+                row.isArchived = archivedIDs.contains(session.id)
+                return row
+            }.sorted { $0.updatedAt > $1.updatedAt }
             error = nil
             if !activeQuery.isEmpty { await search(activeQuery) }
         } catch {
@@ -40,6 +50,8 @@ private final class DSHSessionListModel: ObservableObject {
             self.error = error.localizedDescription
             client?.disconnect()
             client = nil
+            didLoadArchive = false
+            archivedIDs = []
         }
     }
 
@@ -66,6 +78,8 @@ private final class DSHSessionListModel: ObservableObject {
         client?.disconnect()
         client = nil
         isLoading = false
+        didLoadArchive = false
+        archivedIDs = []
     }
 }
 
@@ -96,6 +110,9 @@ struct DSHSessionListView: View {
         }
     }
 
+    private var activeSessions: [DSHSessionSummary] { filtered.filter { !$0.isArchived } }
+    private var archivedSessions: [DSHSessionSummary] { filtered.filter(\.isArchived) }
+
     var body: some View {
         List {
             if let error = model.error {
@@ -108,39 +125,9 @@ struct DSHSessionListView: View {
             if let warning = model.searchError, !query.isEmpty {
                 Text(warning).font(.caption).foregroundStyle(.secondary)
             }
-            ForEach(filtered) { session in
-                Button {
-                    searchFocused = false
-                    onOpen(session)
-                } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: "bubble.left.and.bubble.right")
-                            .foregroundStyle(.secondary)
-                            .frame(width: 32)
-                            .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(session.title.isEmpty ? AppLocalized("新会话") : session.title)
-                                .font(.headline).foregroundStyle(.primary).lineLimit(2)
-                            if let snippet = model.searchResults?[session.id], !query.isEmpty {
-                                Text(snippet).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
-                            }
-                            if let cwd = session.cwd, !cwd.isEmpty {
-                                Text(cwd).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                            }
-                            HStack {
-                                Text(session.updatedAt, style: .date)
-                                Spacer()
-                                if session.isRunning { Text("执行中") }
-                            }
-                            .font(.caption).foregroundStyle(.secondary)
-                        }
-                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
-                    }
-                    .frame(minHeight: 60)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .listRowSeparator(.hidden)
+            sessionRows(activeSessions)
+            if !archivedSessions.isEmpty {
+                Section("已归档") { sessionRows(archivedSessions) }
             }
         }
         .listStyle(.plain)
@@ -152,7 +139,7 @@ struct DSHSessionListView: View {
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) { searchBar }
-        .refreshable { await model.refresh() }
+        .refreshable { await model.refresh(reloadArchive: true) }
         .tint(YimaDesign.Color.ink)
         .appFontScale()
         .background {
@@ -178,6 +165,45 @@ struct DSHSessionListView: View {
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("Yima.dshSessionDidCreate"))) { notification in
             guard notification.userInfo?["serviceID"] as? String == service.id.uuidString else { return }
             Task { await model.refresh() }
+        }
+    }
+
+    @ViewBuilder
+    private func sessionRows(_ sessions: [DSHSessionSummary]) -> some View {
+        ForEach(sessions) { session in
+            Button {
+                searchFocused = false
+                onOpen(session)
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: session.isArchived ? "archivebox" : "bubble.left.and.bubble.right")
+                        .foregroundStyle(.secondary)
+                        .frame(width: 32)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(session.title.isEmpty ? AppLocalized("新会话") : session.title)
+                            .font(.headline).foregroundStyle(.primary).lineLimit(2)
+                        if let snippet = model.searchResults?[session.id], !query.isEmpty {
+                            Text(snippet).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                        }
+                        if let cwd = session.cwd, !cwd.isEmpty {
+                            Text(cwd).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        HStack {
+                            Text(session.updatedAt, style: .date)
+                            Spacer()
+                            if session.isRunning { Text("执行中") }
+                        }
+                        .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                }
+                .frame(minHeight: 60)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .listRowSeparator(.hidden)
+            .accessibilityValue(session.isArchived ? "已归档" : "")
         }
     }
 

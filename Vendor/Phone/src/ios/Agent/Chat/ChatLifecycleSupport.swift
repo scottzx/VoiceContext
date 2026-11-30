@@ -789,6 +789,11 @@ final class ViewModelCache {
         vm.dshService = service
         vm.sessionId = sessionID
         vm.draftId = draftID
+        if sessionID == nil, let seed = DSHDraftSeed.pending, seed.serviceID == service.id {
+            vm.pendingCwd = seed.cwd
+            vm.pendingPreset = seed.preset
+            DSHDraftSeed.pending = nil
+        }
         cache[requestedKey] = vm
         touch(requestedKey)
         evictIfOverCap()
