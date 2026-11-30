@@ -144,3 +144,11 @@ python3 tools/integration/verify_fusion.py --variant production
 ## 2026-12-01 v1.15 非 iSH 收尾与基线推进
 
 在独立 worktree 分支 `feat/openminis-v1.15-non-ish` 完成 `1a71df0f381cefde80bf912b723de6f9831bc177`（v1.15 + Tailscale 修复）非 iSH 部分的完整性核对、`Rclone.xcframework`（iphoneos arm64 only）重建、双变体（development / production）未签名设备编译与产物审计及宿主回归测试。按产品架构决定（[remove-ish-runtime.md](./remove-ish-runtime.md) 方案 A），本次跳过 iSH / AOJIT / Alpine rootfs 升级与重建，`SOURCE_SNAPSHOT.json` 将 `upstreamBaseRevision` 推进至 `1a71df0f381cefde80bf912b723de6f9831bc177`，`ishRevision` 保持 `3f6384c70eefd1a370f121d3492a5f21f7767df9`。完整记录与验证边界见 [v1.15 非 iSH 融合记录](openminis-v1.15-integration.md)。
+
+## 2026-12-01 方案 A 剥离 iSH 运行时（T1–T6 完成）
+
+已完成 [remove-ish-runtime.md](./remove-ish-runtime.md) 方案 A 的全链路实施（T1–T6）：
+
+- **默认零 iSH 工程装配**：`tools/integration/generate_project.py` 默认开启 `DISABLE_ISH_RUNTIME`（Swift 条件编译 + `DISABLE_ISH_RUNTIME=1` C/ObjC 宏），剔除全部 iSH 源码、`iSH/Terminal` 同步组、`libish*.a`/`libfakefs.a` 静态库、`ISH_INTERNAL=1`/`ISH_LIBS_DIR`/`deps/include/ish` 编译设置，以及 `alpine-rootfs.zip`/`RootfsPatch.bundle`/`default_mount`/`AOJITRestore`/`libvdso.so.elf` 资源；同时保留 `Vendor/Phone/` 内上游源码目录结构与 `--enable-ish` / `VOICE_ENABLE_ISH=1` 逃生舱以便后续继续合并上游更新。
+- **能力完整平替**：纯 Swift `WorkspacePathRouter` 接管沙箱文件路由；全部 29 组 `NativeOffloads` 脱离 iSH 头文件并经 `NativeOffloadDirectRegistry` 进程内直调；MCP 升级为纯 Swift `URLSession` HTTP / Streamable HTTP+SSE 客户端（Keychain OAuth + `$$VARNAME` 展开，屏蔽本地 STDIO）；`Info.plist` 清理残留 `VM`/`SLIRP` 文案。
+- **合规审计门禁与双变体构建**：`tools/integration/verify_fusion.py` 已内置方案 A 零 iSH 静态校验、`--products` 产物黑名单扫描和主二进制 `nm -gU` / `nm` 零 iSH 符号扫描；`development` 与 `production` 双变体未签名设备编译、产物审计与 12 项宿主回归测试全部通过（未使用 Simulator，未装机/运行）。后续合并上游更新时须保留 `DISABLE_ISH_RUNTIME` 隔离分支并确保通过 `verify_fusion.py` 零 iSH 门禁。

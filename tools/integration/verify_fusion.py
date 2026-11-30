@@ -19,6 +19,65 @@ args = parser.parse_args()
 def read_project(path):
     return json.loads(subprocess.check_output(['plutil', '-convert', 'json', '-o', '-', str(path)]))['objects']
 
+def build_parent_map(objects):
+    parent_map = {}
+    for key, value in objects.items():
+        if value.get('isa') in ('PBXGroup', 'PBXVariantGroup'):
+            for child in value.get('children', []):
+                parent_map[child] = key
+    return parent_map
+
+def resolve_pbx_path(objects, parent_map, ref_id):
+    parts = []
+    cur = ref_id
+    seen = set()
+    while cur and cur not in seen:
+        seen.add(cur)
+        node = objects.get(cur, {})
+        p_str = node.get('path') or ''
+        if p_str:
+            parts.append(p_str)
+        if node.get('sourceTree') == 'SOURCE_ROOT':
+            break
+        cur = parent_map.get(cur)
+    return '/'.join(reversed(parts))
+
+ISH_SOURCE_EXACT = {
+    'Agent/Chat/AIChatViewModel+ISHCommand.swift',
+    'Agent/Chat/AOJITShellStats.swift',
+    'ISHCommandExecutionExample.swift',
+    'Views/Rootfs/ISHTerminalView.swift',
+    'Views/Rootfs/RootfsManagementView.swift',
+    'Views/Rootfs/RootfsResetButton.swift',
+    'Views/Rootfs/AOJITSettingsView.swift',
+    'Views/Rootfs/MirrorSpeedTestView.swift',
+}
+ISH_SOURCE_PREFIXES = ('iSH/', 'Agent/ISH/', 'Agent/Shell/')
+ISH_LIB_NAMES = {'libish.a', 'libish_emu.a', 'libish_aot.a', 'libfakefs.a'}
+ISH_RESOURCE_NAMES = {
+    'alpine-rootfs.zip',
+    'RootfsPatch.bundle',
+    'default_mount',
+    'AOJITRestore',
+    'libvdso.so.elf',
+}
+ISH_APP_BLACKLIST_NAMES = ISH_RESOURCE_NAMES | {'pi', 'pi-x86_64'}
+ISH_FORBIDDEN_SYMBOLS = (
+    'ISHKernel',
+    'ISHShellExecutor',
+    'become_first_process',
+    'fakefs_',
+    'aojit_',
+    'ish_register_native_offload',
+    'ish_set_verbose_trace',
+    'ish_cluster_stats',
+    'ish_anon_mmap_stats',
+)
+FORBIDDEN_USAGE_TOKENS = ('听记', '一伴', 'VoiceContext', 'SLIRP', 'VM ', 'iSH', 'Alpine', 'Linux')
+
+def is_ish_source(rel_path):
+    return rel_path in ISH_SOURCE_EXACT or rel_path.startswith(ISH_SOURCE_PREFIXES)
+
 def target(objects, name):
     return next(x for x in objects.values() if x.get('isa') == 'PBXNativeTarget' and x['name'] == name)
 
@@ -28,6 +87,8 @@ def members(objects, native_target, kind):
 
 upstream = read_project(PHONE / 'src/ios/Minis.xcodeproj/project.pbxproj')
 fusion = read_project(PHONE / 'src/ios/VoiceContextAgent.xcodeproj/project.pbxproj')
+upstream_parents = build_parent_map(upstream)
+fusion_parents = build_parent_map(fusion)
 main = target(fusion, 'VoiceContextAgent')
 original = target(upstream, 'Minis')
 model_root = ROOT / 'speech_note/speech_note/ModelResources'
@@ -68,11 +129,54 @@ for native_target in [value for value in fusion.values() if value.get('isa') == 
         for build_id in phase['files']:
             path = fusion[fusion[build_id]['fileRef']].get('path', '')
             assert Path(path).name not in excluded_model_names | {'ModelResources'}, f'Bundled model weights in {native_target["name"]}: {path}'
-for kind in ['PBXSourcesBuildPhase', 'PBXFrameworksBuildPhase']:
-    missing = members(upstream, original, kind) - members(fusion, main, kind)
-    if kind == 'PBXFrameworksBuildPhase':
-        missing = {fid for fid in missing if not upstream[fid].get('path', '').endswith('TranscribeCpp.xcframework')}
-    assert not missing, f'Dropped Phone build inputs: {kind}: {missing}'
+upstream_sources = members(upstream, original, 'PBXSourcesBuildPhase')
+expected_upstream_sources = {
+    fid for fid in upstream_sources
+    if not is_ish_source(resolve_pbx_path(upstream, upstream_parents, fid))
+}
+missing_sources = expected_upstream_sources - members(fusion, main, 'PBXSourcesBuildPhase')
+assert not missing_sources, f'Dropped non-iSH Phone build inputs: PBXSourcesBuildPhase: {missing_sources}'
+
+upstream_frameworks = members(upstream, original, 'PBXFrameworksBuildPhase')
+expected_upstream_frameworks = {
+    fid for fid in upstream_frameworks
+    if not upstream[fid].get('path', '').endswith('TranscribeCpp.xcframework')
+    and Path(resolve_pbx_path(upstream, upstream_parents, fid)).name not in ISH_LIB_NAMES
+}
+missing_frameworks = expected_upstream_frameworks - members(fusion, main, 'PBXFrameworksBuildPhase')
+assert not missing_frameworks, f'Dropped non-iSH Phone build inputs: PBXFrameworksBuildPhase: {missing_frameworks}'
+
+# Plan A Zero-iSH compliance checks on VoiceContextAgent target & project.
+for phid in main['buildPhases']:
+    ph = fusion[phid]
+    isa = ph['isa']
+    assert not (isa == 'PBXCopyFilesBuildPhase' and ph.get('name') == 'Copy Alpine Rootfs'), \
+        'Copy Alpine Rootfs phase must not exist in VoiceContextAgent'
+    if isa not in ('PBXSourcesBuildPhase', 'PBXFrameworksBuildPhase', 'PBXResourcesBuildPhase', 'PBXCopyFilesBuildPhase'):
+        continue
+    for bid in ph.get('files', []):
+        fid = fusion[bid].get('fileRef')
+        if not fid:
+            continue
+        rel = resolve_pbx_path(fusion, fusion_parents, fid)
+        base = rel.rsplit('/', 1)[-1]
+        if isa == 'PBXSourcesBuildPhase':
+            assert not is_ish_source(rel), f'Excluded iSH source present in VoiceContextAgent: {rel}'
+        else:
+            assert base not in ISH_LIB_NAMES, f'Excluded iSH static lib present in VoiceContextAgent: {rel}'
+            assert base not in ISH_RESOURCE_NAMES, f'Excluded iSH bundle resource present in VoiceContextAgent: {rel}'
+
+for gid in main.get('fileSystemSynchronizedGroups', []):
+    rel = resolve_pbx_path(fusion, fusion_parents, gid)
+    assert rel != 'Terminal' and not rel.startswith('iSH/'), f'Excluded iSH sync group present in VoiceContextAgent: {rel}'
+
+project_obj = next(v for v in fusion.values() if v.get('isa') == 'PBXProject')
+for cid in fusion[project_obj['buildConfigurationList']]['buildConfigurations']:
+    proj_cfg = fusion[cid]
+    proj_defs = proj_cfg['buildSettings'].get('GCC_PREPROCESSOR_DEFINITIONS', [])
+    if isinstance(proj_defs, str):
+        proj_defs = proj_defs.split()
+    assert 'ISH_INTERNAL=1' not in proj_defs, f'ISH_INTERNAL=1 remains in project build settings: {proj_cfg["name"]}'
 main_sources = [fusion[fid].get('path', '') for fid in members(fusion, main, 'PBXSourcesBuildPhase')]
 for source in ['Integration/App/CustomExtensionsCLI.swift',
                'Integration/App/CustomExtensionsOffloadBridge.swift',
@@ -110,9 +214,31 @@ for c in fusion[main['buildConfigurationList']]['buildConfigurations']:
     assert settings['SUPPORTED_PLATFORMS'] == 'iphoneos'
     assert settings['IPHONEOS_DEPLOYMENT_TARGET'] == '18.0'
     assert 'VOICE_AGENT_FUSION' in settings.get('SWIFT_ACTIVE_COMPILATION_CONDITIONS', '').split(), f'Missing Swift fusion condition: {config["name"]}'
+    assert 'DISABLE_ISH_RUNTIME' in settings.get('SWIFT_ACTIVE_COMPILATION_CONDITIONS', '').split(), f'Missing DISABLE_ISH_RUNTIME Swift condition: {config["name"]}'
     definitions = settings.get('GCC_PREPROCESSOR_DEFINITIONS', [])
     if isinstance(definitions, str): definitions = definitions.split()
     assert 'VOICE_AGENT_FUSION=1' in definitions, f'Missing native fusion condition: {config["name"]}'
+    assert 'DISABLE_ISH_RUNTIME=1' in definitions, f'Missing DISABLE_ISH_RUNTIME=1 C/ObjC definition: {config["name"]}'
+    assert 'ISH_INTERNAL=1' not in definitions, f'ISH_INTERNAL=1 remains in VoiceContextAgent: {config["name"]}'
+    assert not any(k == 'ISH_LIBS_DIR' or k.startswith('ISH_LIBS_DIR[') for k in settings), \
+        f'ISH_LIBS_DIR setting remains in VoiceContextAgent: {config["name"]}'
+    lib_paths = settings.get('LIBRARY_SEARCH_PATHS', [])
+    if isinstance(lib_paths, str): lib_paths = [lib_paths]
+    assert not any('ISH_LIBS_DIR' in p for p in lib_paths), f'ISH_LIBS_DIR remains in LIBRARY_SEARCH_PATHS: {config["name"]}'
+    ldflags = settings.get('OTHER_LDFLAGS', [])
+    if isinstance(ldflags, str): ldflags = ldflags.split()
+    assert not any(tok in ('-lish', '-lish_emu', '-lfakefs') or 'libish' in tok or 'libfakefs' in tok or 'ISH_LIBS_DIR' in tok for tok in ldflags), \
+        f'iSH linker flag remains in OTHER_LDFLAGS ({config["name"]}): {ldflags}'
+    header_paths = settings.get('HEADER_SEARCH_PATHS', [])
+    if isinstance(header_paths, str): header_paths = [header_paths]
+    assert not any('deps/include/ish' in p for p in header_paths), f'deps/include/ish remains in HEADER_SEARCH_PATHS: {config["name"]}'
+
+for plist_rel in ['Integration/Info.plist', 'Integration/VoiceContextAgentDev.Info.plist']:
+    plist_data = plistlib.loads((ROOT / plist_rel).read_bytes())
+    for key, value in plist_data.items():
+        if key.endswith('UsageDescription') and isinstance(value, str):
+            assert not any(bad in value for bad in FORBIDDEN_USAGE_TOKENS), \
+                f'Forbidden permission text in {plist_rel} ({key}): {value!r}'
 
 ent = plistlib.loads((ROOT / 'Integration/VoiceContextAgent.entitlements').read_bytes())
 assert ent['keychain-access-groups'] == plistlib.loads((ROOT / 'speech_note/speech_note/speech_note.entitlements').read_bytes())['keychain-access-groups']
@@ -196,8 +322,24 @@ if args.products:
         if binary != recording and recording_install_name in dependencies:
             recording_linked = True
     assert recording_linked, 'App does not link the embedded recording framework'
-    for resource in ['alpine-rootfs.zip', 'RootfsPatch.bundle', 'VoiceContextPack.zip', 'FlavorConfig.json', *model_resource_names]:
+    for resource in ['VoiceContextPack.zip', 'FlavorConfig.json', *model_resource_names]:
         assert (app / resource).exists(), f'Missing bundled capability: {resource}'
+    # Zero-iSH bundle compliance: assert zero iSH/rootfs/AOJIT/pi artifacts anywhere inside .app.
+    forbidden_bundled = [
+        str(path.relative_to(app)) for path in app.rglob('*')
+        if path.name in ISH_APP_BLACKLIST_NAMES
+    ]
+    assert not forbidden_bundled, f'Forbidden iSH artifacts found in app bundle: {forbidden_bundled}'
+    # Zero-iSH binary symbol compliance: scan main executable (and any top-level debug dylib) via nm -gU and nm.
+    symbol_targets = [app / info['CFBundleExecutable'], *sorted(app.glob('*.dylib'))]
+    for bin_path in symbol_targets:
+        if not bin_path.is_file():
+            continue
+        for nm_flags in (['-gU'], []):
+            nm_out = subprocess.check_output(['xcrun', 'nm', *nm_flags, str(bin_path)], text=True, stderr=subprocess.DEVNULL)
+            for line in nm_out.splitlines():
+                for sym in ISH_FORBIDDEN_SYMBOLS:
+                    assert sym not in line, f'Forbidden iSH symbol ({sym}) found in {bin_path.name} (nm {" ".join(nm_flags)}): {line}'
     assert json.loads((app / 'ModelManifest.json').read_text()) == model_manifest
     for name in model_resource_names - {'ModelManifest.json'}:
         assert (app / name).read_bytes() == (model_root / name).read_bytes(), f'Model attribution changed: {name}'
@@ -229,12 +371,14 @@ if args.products:
         assert x['CFBundleVersion'] == info['CFBundleVersion']
         assert x['CFBundleShortVersionString'] == info['CFBundleShortVersionString']
     for key, value in info.items():
-        if key.endswith('UsageDescription'):
-            assert not any(old in value for old in ['听记', '一伴', 'VoiceContext']), f'Old product permission text: {key}'
+        if key.endswith('UsageDescription') and isinstance(value, str):
+            assert not any(old in value for old in FORBIDDEN_USAGE_TOKENS), f'Forbidden product permission text ({key}): {value!r}'
 
 print(json.dumps({'sourceFilesPresent': len(manifest['files']) - len(removed),
-                  'phoneCompilationInputsPreserved': len(members(upstream, original, 'PBXSourcesBuildPhase')),
-                  'identityAndContainers': 'passed', 'deviceProduct': 'passed' if args.products else 'not requested',
+                  'phoneCompilationInputsPreserved': len(expected_upstream_sources),
+                  'identityAndContainers': 'passed',
+                  'zeroIshCompliance': 'passed',
+                  'deviceProduct': 'passed' if args.products else 'not requested',
                   'variant': args.variant,
                   'upstreamRemovedSources': sorted(removed),
                   'localSourcePatches': sorted(modified)}, ensure_ascii=False, indent=2))

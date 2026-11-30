@@ -217,7 +217,7 @@
 	<key>NSHomeKitUsageDescription</key>
 	<string>Yima uses HomeKit access so the AI agent can query and control your smart home accessories on your behalf.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>VM requires network access for SLIRP networking</string>
+	<string>一芥伙伴访问本地网络以连接局域网或 Tailscale 上的远端助手服务（DSH）与 MCP 服务。</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Yima uses background location to keep agent tasks running when the app is in the background. Location data is only used to record session connection history.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

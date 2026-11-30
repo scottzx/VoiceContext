@@ -636,11 +636,7 @@
 			<key>isa</key>
 			<string>PBXGroup</string>
 			<key>children</key>
-			<array>
-				<string>E5BSH0011</string>
-				<string>E5BSH0012</string>
-				<string>E5BSH0013</string>
-			</array>
+			<array/>
 			<key>sourceTree</key>
 			<string>&lt;group&gt;</string>
 		</dict>
@@ -868,11 +864,6 @@
 			<key>children</key>
 			<array>
 				<string>AA26CCBB2F324FE400AECF2D</string>
-				<string>AA26CCBD2F31080100AECF2D</string>
-				<string>AA0838FE2F3B941A00049557</string>
-				<string>AA0838BE2F3B941A00049557</string>
-				<string>AA0838BF2F3B941A00049557</string>
-				<string>E5A0J1T0F1E0000000000001</string>
 			</array>
 			<key>sourceTree</key>
 			<string>&lt;group&gt;</string>
@@ -921,13 +912,6 @@
 			<string>wrapper.framework</string>
 			<key>sourceTree</key>
 			<string>BUILT_PRODUCTS_DIR</string>
-		</dict>
-		<key>E5BSH0001</key>
-		<dict>
-			<key>isa</key>
-			<string>PBXBuildFile</string>
-			<key>fileRef</key>
-			<string>E5BSH0011</string>
 		</dict>
 		<key>E5400001C</key>
 		<dict>
@@ -1019,13 +1003,6 @@
 			<string>PBXBuildFile</string>
 			<key>fileRef</key>
 			<string>E5W000019</string>
-		</dict>
-		<key>AA26CCBC2F31080100AECF2D</key>
-		<dict>
-			<key>isa</key>
-			<string>PBXBuildFile</string>
-			<key>fileRef</key>
-			<string>AA26CCBD2F31080100AECF2D</string>
 		</dict>
 		<key>E5DVO0001</key>
 		<dict>
@@ -1145,13 +1122,6 @@
 			<string>sourcecode.swift</string>
 			<key>sourceTree</key>
 			<string>&lt;group&gt;</string>
-		</dict>
-		<key>E5F000002</key>
-		<dict>
-			<key>isa</key>
-			<string>PBXBuildFile</string>
-			<key>fileRef</key>
-			<string>E5F000012</string>
 		</dict>
 		<key>A1B2C3D4E5F60718293A4B5D</key>
 		<dict>
@@ -1388,17 +1358,6 @@
 			<string>PBXFileReference</string>
 			<key>includeInIndex</key>
 			<string>1</string>
-			<key>lastKnownFileType</key>
-			<string>sourcecode.swift</string>
-			<key>sourceTree</key>
-			<string>&lt;group&gt;</string>
-		</dict>
-		<key>E5BSH0011</key>
-		<dict>
-			<key>path</key>
-			<string>BashismDetector.swift</string>
-			<key>isa</key>
-			<string>PBXFileReference</string>
 			<key>lastKnownFileType</key>
 			<string>sourcecode.swift</string>
 			<key>sourceTree</key>
@@ -1696,17 +1655,6 @@
 			</dict>
 			<key>name</key>
 			<string>Release</string>
-		</dict>
-		<key>E5F000012</key>
-		<dict>
-			<key>path</key>
-			<string>MinisFsRouter.swift</string>
-			<key>isa</key>
-			<string>PBXFileReference</string>
-			<key>lastKnownFileType</key>
-			<string>sourcecode.swift</string>
-			<key>sourceTree</key>
-			<string>&lt;group&gt;</string>
 		</dict>
 		<key>E52000032</key>
 		<dict>
@@ -2409,11 +2357,7 @@ fi
 			<key>isa</key>
 			<string>PBXGroup</string>
 			<key>children</key>
-			<array>
-				<string>E5F000011</string>
-				<string>E5F000012</string>
-				<string>E5CR00011</string>
-			</array>
+			<array/>
 			<key>sourceTree</key>
 			<string>&lt;group&gt;</string>
 		</dict>
@@ -2775,13 +2719,6 @@ echo "note: stripped VAD framework ($BEFORE -&gt; $AFTER bytes)"
 			<key>fileRef</key>
 			<string>E5F100013</string>
 		</dict>
-		<key>AA0838C02F3B941A00049557</key>
-		<dict>
-			<key>isa</key>
-			<string>PBXBuildFile</string>
-			<key>fileRef</key>
-			<string>AA0838BF2F3B941A00049557</string>
-		</dict>
 		<key>AA26CCBB2F324FE400AECF2D</key>
 		<dict>
 			<key>path</key>
@@ -2792,13 +2729,6 @@ echo "note: stripped VAD framework ($BEFORE -&gt; $AFTER bytes)"
 			<string>sourcecode.swift</string>
 			<key>sourceTree</key>
 			<string>&lt;group&gt;</string>
-		</dict>
-		<key>AA26CCBA2F31080100AECF2D</key>
-		<dict>
-			<key>isa</key>
-			<string>PBXBuildFile</string>
-			<key>fileRef</key>
-			<string>AA26CCBB2F31080100AECF2D</string>
 		</dict>
 		<key>E59000002</key>
 		<dict>
@@ -2859,24 +2789,6 @@ echo "note: stripped VAD framework ($BEFORE -&gt; $AFTER bytes)"
 			<string>sourcecode.c.objc</string>
 			<key>sourceTree</key>
 			<string>&lt;group&gt;</string>
-		</dict>
-		<key>AA0838D42F3B941A00049557</key>
-		<dict>
-			<key>path</key>
-			<string>CurrentRoot.h</string>
-			<key>isa</key>
-			<string>PBXFileReference</string>
-			<key>lastKnownFileType</key>
-			<string>sourcecode.c.h</string>
-			<key>sourceTree</key>
-			<string>&lt;group&gt;</string>
-		</dict>
-		<key>E55000001</key>
-		<dict>
-			<key>isa</key>
-			<string>PBXBuildFile</string>
-			<key>fileRef</key>
-			<string>E55000012</string>
 		</dict>
 		<key>E5JB10003</key>
 		<dict>
@@ -3068,13 +2980,6 @@ echo "note: stripped VAD framework ($BEFORE -&gt; $AFTER bytes)"
 			<string>PBXBuildFile</string>
 			<key>fileRef</key>
 			<string>E5JB00012</string>
-		</dict>
-		<key>E5AJS0001</key>
-		<dict>
-			<key>isa</key>
-			<string>PBXBuildFile</string>
-			<key>fileRef</key>
-			<string>E5AJS0011</string>
 		</dict>
 		<key>EXA000001</key>
 		<dict>
@@ -3369,17 +3274,6 @@ echo "note: stripped VAD framework ($BEFORE -&gt; $AFTER bytes)"
 			<key>fileRef</key>
 			<string>E5ACB0011</string>
 		</dict>
-		<key>E55000011</key>
-		<dict>
-			<key>path</key>
-			<string>ISHShellExecutor.h</string>
-			<key>isa</key>
-			<string>PBXFileReference</string>
-			<key>lastKnownFileType</key>
-			<string>sourcecode.c.h</string>
-			<key>sourceTree</key>
-			<string>&lt;group&gt;</string>
-		</dict>
 		<key>AA26CCB82F31070A00AECF2D</key>
 		<dict>
 			<key>path</key>
@@ -3602,17 +3496,6 @@ echo "note: stripped VAD framework ($BEFORE -&gt; $AFTER bytes)"
 			<key>sourceTree</key>
 			<string>&lt;group&gt;</string>
 		</dict>
-		<key>E5AJS0011</key>
-		<dict>
-			<key>path</key>
-			<string>AOJITShellStats.swift</string>
-			<key>isa</key>
-			<string>PBXFileReference</string>
-			<key>lastKnownFileType</key>
-			<string>sourcecode.swift</string>
-			<key>sourceTree</key>
-			<string>&lt;group&gt;</string>
-		</dict>
 		<key>EXA000011</key>
 		<dict>
 			<key>path</key>
@@ -3739,13 +3622,6 @@ echo "note: stripped VAD framework ($BEFORE -&gt; $AFTER bytes)"
 			<string>sourcecode.swift</string>
 			<key>sourceTree</key>
 			<string>&lt;group&gt;</string>
-		</dict>
-		<key>E5BSH0002</key>
-		<dict>
-			<key>isa</key>
-			<string>PBXBuildFile</string>
-			<key>fileRef</key>
-			<string>E5BSH0012</string>
 		</dict>
 		<key>E5TH0E008</key>
 		<dict>
@@ -4084,17 +3960,6 @@ echo "note: stripped VAD framework ($BEFORE -&gt; $AFTER bytes)"
 			<key>fileRef</key>
 			<string>E5VMB0013</string>
 		</dict>
-		<key>AA0838FE2F3B941A00049557</key>
-		<dict>
-			<key>path</key>
-			<string>MirrorSpeedTestView.swift</string>
-			<key>isa</key>
-			<string>PBXFileReference</string>
-			<key>lastKnownFileType</key>
-			<string>sourcecode.swift</string>
-			<key>sourceTree</key>
-			<string>&lt;group&gt;</string>
-		</dict>
 		<key>E5L2000B2</key>
 		<dict>
 			<key>isa</key>
@@ -4246,17 +4111,6 @@ echo "note: stripped VAD framework ($BEFORE -&gt; $AFTER bytes)"
 		<dict>
 			<key>path</key>
 			<string>SessionEntity.swift</string>
-			<key>isa</key>
-			<string>PBXFileReference</string>
-			<key>lastKnownFileType</key>
-			<string>sourcecode.swift</string>
-			<key>sourceTree</key>
-			<string>&lt;group&gt;</string>
-		</dict>
-		<key>E5BSH0012</key>
-		<dict>
-			<key>path</key>
-			<string>BashismReminder.swift</string>
 			<key>isa</key>
 			<string>PBXFileReference</string>
 			<key>lastKnownFileType</key>
@@ -4707,6 +4561,10 @@ echo "note: stripped VAD framework ($BEFORE -&gt; $AFTER bytes)"
 				<string>CE849D37A0DC75BA03A6C850</string>
 				<string>BCD5FDD811430C31F66864CB</string>
 				<string>ED3DE82958E564978AB5E0F7</string>
+				<string>2E5C77734922E5F7E2CB9EB4</string>
+				<string>0A6744D20F3A1D7D4250870C</string>
+				<string>9A1AB015F48425DE758616A5</string>
+				<string>EC70D04B7EDB7901AFBD655E</string>
 				<string>E6448D12DD8C2BDCA0E01183</string>
 				<string>B83FCAC79AE21A3A840C8650</string>
 				<string>1B1551643B463DF6B48D2352</string>
@@ -4715,6 +4573,7 @@ echo "note: stripped VAD framework ($BEFORE -&gt; $AFTER bytes)"
 				<string>AEBCE3AC80A7DBF02EA31D59</string>
 				<string>935AE47C762D2C24EDCFD690</string>
 				<string>CF6F423310B87AC1B6F34466</string>
+				<string>DC2776FFECFC9CA90781B9B9</string>
 				<string>8B138451D5A0F64885C81AE7</string>
 				<string>C4A91E2B7D0F48A6B3E15C77</string>
 				<string>EB66774AD5C7C277E96F9C1B</string>
@@ -4756,6 +4615,7 @@ echo "note: stripped VAD framework ($BEFORE -&gt; $AFTER bytes)"
 				<string>4CD3FDEADB06FC31DFE03262</string>
 				<string>F6DFE1719E9E3D9C82DBABE4</string>
 				<string>E9B5E24D5ABC921EDD6B5B63</string>
+				<string>2A72F3A9B52D00F946EF2771</string>
 				<string>466E718AAB8A589451CEB5E4</string>
 				<string>C67A4EFC9DE6CF7DBB406429</string>
 				<string>21226B76BC04CCEE04E51C0F</string>
@@ -4767,8 +4627,6 @@ echo "note: stripped VAD framework ($BEFORE -&gt; $AFTER bytes)"
 				<string>2D871345D1E38ACF991C91FF</string>
 				<string>639730705DEFB91B1B15ABA5</string>
 				<string>1F735BF4F13D0C06676E8EA3</string>
-				<string>BB58CED6356596549CF5841E</string>
-				<string>8BEB9335C23819137D9F1E64</string>
 				<string>7DFC1CF26EA83D1E38DA3EAB</string>
 				<string>B13CAB27693B13DE9D21F14D</string>
 				<string>5F471D40BE35CB0C1B677281</string>
@@ -5203,7 +5061,6 @@ echo "note: stripped VAD framework ($BEFORE -&gt; $AFTER bytes)"
 			<string>PBXNativeTarget</string>
 			<key>fileSystemSynchronizedGroups</key>
 			<array>
-				<string>AA0838CB2F3CA8A900049557</string>
 				<string>AK00000000000000000000A1</string>
 				<string>HB00000000000000000000A4</string>
 				<string>E5ACVSYNC0000000000000A1</string>
@@ -5227,7 +5084,6 @@ echo "note: stripped VAD framework ($BEFORE -&gt; $AFTER bytes)"
 				<string>E51000020</string>
 				<string>E51000042</string>
 				<string>FK1000040000000000000001</string>
-				<string>AA26BD2D2F2E659300AECF2D</string>
 				<string>AAF00F032F50A00000049557</string>
 				<string>E5E000060</string>
 				<string>E54000AE0</string>
@@ -5348,17 +5204,6 @@ echo "note: stripped VAD framework ($BEFORE -&gt; $AFTER bytes)"
 			<string>PBXBuildFile</string>
 			<key>fileRef</key>
 			<string>E5K000012</string>
-		</dict>
-		<key>AA0838BE2F3B941A00049557</key>
-		<dict>
-			<key>path</key>
-			<string>RootfsManagementView.swift</string>
-			<key>isa</key>
-			<string>PBXFileReference</string>
-			<key>lastKnownFileType</key>
-			<string>sourcecode.swift</string>
-			<key>sourceTree</key>
-			<string>&lt;group&gt;</string>
 		</dict>
 		<key>E6A000002</key>
 		<dict>
@@ -6456,17 +6301,6 @@ echo "note: stripped VAD framework ($BEFORE -&gt; $AFTER bytes)"
 			<key>fileRef</key>
 			<string>F1MCPDCR</string>
 		</dict>
-		<key>E55000012</key>
-		<dict>
-			<key>path</key>
-			<string>ISHShellExecutor.m</string>
-			<key>isa</key>
-			<string>PBXFileReference</string>
-			<key>lastKnownFileType</key>
-			<string>sourcecode.c.objc</string>
-			<key>sourceTree</key>
-			<string>&lt;group&gt;</string>
-		</dict>
 		<key>E5E00001A</key>
 		<dict>
 			<key>path</key>
@@ -6536,17 +6370,6 @@ echo "note: stripped VAD framework ($BEFORE -&gt; $AFTER bytes)"
 			<key>sourceTree</key>
 			<string>&lt;group&gt;</string>
 		</dict>
-		<key>E5A0J1T0F1E0000000000001</key>
-		<dict>
-			<key>path</key>
-			<string>AOJITSettingsView.swift</string>
-			<key>isa</key>
-			<string>PBXFileReference</string>
-			<key>lastKnownFileType</key>
-			<string>sourcecode.swift</string>
-			<key>sourceTree</key>
-			<string>&lt;group&gt;</string>
-		</dict>
 		<key>535D58AA5C4B7B563E4C8821</key>
 		<dict>
 			<key>path</key>
@@ -6559,13 +6382,6 @@ echo "note: stripped VAD framework ($BEFORE -&gt; $AFTER bytes)"
 			<string>sourcecode.swift</string>
 			<key>sourceTree</key>
 			<string>&lt;group&gt;</string>
-		</dict>
-		<key>AA0838D02F3B941A00049557</key>
-		<dict>
-			<key>isa</key>
-			<string>PBXBuildFile</string>
-			<key>fileRef</key>
-			<string>AA0838D12F3B941A00049557</string>
 		</dict>
 		<key>E57000018</key>
 		<dict>
@@ -6865,13 +6681,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<key>sourceTree</key>
 			<string>&lt;group&gt;</string>
 		</dict>
-		<key>E5BSH0003</key>
-		<dict>
-			<key>isa</key>
-			<string>PBXBuildFile</string>
-			<key>fileRef</key>
-			<string>E5BSH0013</string>
-		</dict>
 		<key>E5KIMIUI1</key>
 		<dict>
 			<key>isa</key>
@@ -7098,8 +6907,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<key>GCC_PREPROCESSOR_DEFINITIONS</key>
 				<array>
 					<string>DEBUG=1</string>
-					<string>ISH_INTERNAL=1</string>
-					<string>GUEST_ARM64=1</string>
 					<string>$(inherited)</string>
 				</array>
 				<key>CLANG_WARN_OBJC_LITERAL_CONVERSION</key>
@@ -7555,17 +7362,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<key>fileRef</key>
 			<string>E5VMSPL006R</string>
 		</dict>
-		<key>E5BSH0013</key>
-		<dict>
-			<key>path</key>
-			<string>OnDemandBash.swift</string>
-			<key>isa</key>
-			<string>PBXFileReference</string>
-			<key>lastKnownFileType</key>
-			<string>sourcecode.swift</string>
-			<key>sourceTree</key>
-			<string>&lt;group&gt;</string>
-		</dict>
 		<key>E5L200DB1</key>
 		<dict>
 			<key>path</key>
@@ -7691,17 +7487,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<key>fileRef</key>
 			<string>E5VC00011</string>
 		</dict>
-		<key>AA26CCBF2F31080100AECF2D</key>
-		<dict>
-			<key>path</key>
-			<string>RootfsManager.swift</string>
-			<key>isa</key>
-			<string>PBXFileReference</string>
-			<key>lastKnownFileType</key>
-			<string>sourcecode.swift</string>
-			<key>sourceTree</key>
-			<string>&lt;group&gt;</string>
-		</dict>
 		<key>E5I000012</key>
 		<dict>
 			<key>path</key>
@@ -7805,7 +7590,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<string>E5LC00002</string>
 				<string>E5IP00010</string>
 				<string>E5AS00010</string>
-				<string>E5A000011</string>
 				<string>E5U000012</string>
 				<string>E5V000012</string>
 				<string>E5D00060</string>
@@ -7824,7 +7608,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<string>E51000033</string>
 				<string>249604B5E7BAFE02937D9985</string>
 				<string>AA26BD002F2E5F0A00AECF2D</string>
-				<string>E5A000A11</string>
 			</array>
 			<key>sourceTree</key>
 			<string>&lt;group&gt;</string>
@@ -8306,7 +8089,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<string>E5AJR0004</string>
 				<string>E5CBR0001</string>
 				<string>E5LRD0001</string>
-				<string>E5AJS0001</string>
 				<string>E5STD0001</string>
 				<string>E5QTA06B</string>
 				<string>E5ACB0001</string>
@@ -8331,7 +8113,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<string>E5QTA03B</string>
 				<string>E5AJR0001</string>
 				<string>E5ITL0001</string>
-				<string>E5A0J1T0B1F0000000000001</string>
 				<string>E5AOV0001</string>
 				<string>E5SEV0001</string>
 				<string>E5TLS0001</string>
@@ -8376,7 +8157,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<string>AA0838A02F3B941A00049557</string>
 				<string>BB1000100F700000000000AA</string>
 				<string>AADDA9E12F6ECCF400B66649</string>
-				<string>AA26CCBA2F31080100AECF2D</string>
 				<string>E5JB00001</string>
 				<string>E5JB00002</string>
 				<string>E5VC00001</string>
@@ -8389,24 +8169,15 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<string>E5VC00006</string>
 				<string>E5VC00007</string>
 				<string>E5CCB0001</string>
-				<string>E5BSH0001</string>
-				<string>E5BSH0002</string>
-				<string>E5BSH0003</string>
 				<string>E5VC00008</string>
 				<string>E5VC00002</string>
 				<string>E5VC00003</string>
 				<string>E5VC00004</string>
-				<string>AA0838D02F3B941A00049557</string>
-				<string>AA26CCBC2F31080100AECF2D</string>
 				<string>AA26CCBC2F324FE400AECF2D</string>
-				<string>AA26CCBE2F31080100AECF2D</string>
 				<string>E51000001</string>
 				<string>E5QA0001</string>
 				<string>E5QA0003</string>
 				<string>E5QA0002</string>
-				<string>AA0838C02F3B941A00049557</string>
-				<string>AA0838C32F3B941A00049557</string>
-				<string>AA0838FF2F3B941A00049557</string>
 				<string>AA0838CC2F3B941A00049557</string>
 				<string>E5MNT0001</string>
 				<string>E5MNT0002</string>
@@ -8452,7 +8223,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<string>E5VMB0005</string>
 				<string>E5VMB0006</string>
 				<string>E5VMB0007</string>
-				<string>E5VMC0001</string>
 				<string>E5VMC0002</string>
 				<string>E5VMD0001</string>
 				<string>E5VMC0003</string>
@@ -8509,9 +8279,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<string>E5SD00009</string>
 				<string>E5T00000A</string>
 				<string>E5T00000B</string>
-				<string>E5F000001</string>
-				<string>E5F000002</string>
-				<string>E5CR00001</string>
 				<string>E5BRM0001</string>
 				<string>E5CR00002</string>
 				<string>E5CR00003</string>
@@ -8532,7 +8299,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<string>E57000007</string>
 				<string>E57000008</string>
 				<string>E5CKB0001</string>
-				<string>E55000001</string>
 				<string>E5L000001</string>
 				<string>E5L100001</string>
 				<string>E5L100002</string>
@@ -8834,6 +8600,10 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<string>F5EC9428905BFC2DD86E9793</string>
 				<string>203ED43E7D29FB646255D541</string>
 				<string>452C12BED211A1B32E5FA23C</string>
+				<string>D456CDB21A2C4F8F40B7A9E1</string>
+				<string>0AEEB39B8107FEEAD5DD2297</string>
+				<string>A3646D84D24540D2BD79208A</string>
+				<string>B26F479D69F65D7C89C24AB7</string>
 				<string>E17E43DD05F6CF76F31A49B0</string>
 				<string>D348743CAFC61B9169FE83FA</string>
 				<string>9FBFA42A32F45FB2B6282AEA</string>
@@ -8842,6 +8612,7 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<string>9B4C1CDFDF3C4911F61CFD8C</string>
 				<string>2D487714A7987B934E726D71</string>
 				<string>8B5A16018E4D067D7F7DDE44</string>
+				<string>7585202D581B65FC371ECC10</string>
 				<string>D9F5CA5599ACC68DF546BB0A</string>
 				<string>417CD374660DB090059AE4D3</string>
 				<string>5D20CC3DA3C67A7F318880CC</string>
@@ -8883,6 +8654,7 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<string>B5471B25C53291914314AF72</string>
 				<string>036EBAFEB2D1A86A4355D475</string>
 				<string>8BF114A26695C9F77274BEAE</string>
+				<string>C29D8A345F95B5B4B149CF0E</string>
 				<string>44FA46CCE0322629D0CB3BE4</string>
 				<string>64FB247A0ACBBD00E802B814</string>
 			</array>
@@ -9078,13 +8850,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<key>fileRef</key>
 			<string>F1T00010</string>
 		</dict>
-		<key>E5VMC0001</key>
-		<dict>
-			<key>isa</key>
-			<string>PBXBuildFile</string>
-			<key>fileRef</key>
-			<string>E5VMC0011</string>
-		</dict>
 		<key>42A3821DABA8773E8A5BA57E</key>
 		<dict>
 			<key>path</key>
@@ -9203,17 +8968,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<string>PBXBuildFile</string>
 			<key>fileRef</key>
 			<string>E5CFG0014</string>
-		</dict>
-		<key>E5A000A11</key>
-		<dict>
-			<key>path</key>
-			<string>AOJITRestore</string>
-			<key>isa</key>
-			<string>PBXFileReference</string>
-			<key>lastKnownFileType</key>
-			<string>folder</string>
-			<key>sourceTree</key>
-			<string>&lt;group&gt;</string>
 		</dict>
 		<key>E5C000001</key>
 		<dict>
@@ -9757,17 +9511,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<key>sourceTree</key>
 			<string>&lt;group&gt;</string>
 		</dict>
-		<key>E5VMC0011</key>
-		<dict>
-			<key>path</key>
-			<string>AIChatViewModel+ISHCommand.swift</string>
-			<key>isa</key>
-			<string>PBXFileReference</string>
-			<key>lastKnownFileType</key>
-			<string>sourcecode.swift</string>
-			<key>sourceTree</key>
-			<string>&lt;group&gt;</string>
-		</dict>
 		<key>BKP000211</key>
 		<dict>
 			<key>path</key>
@@ -10010,13 +9753,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<key>sourceTree</key>
 			<string>&lt;group&gt;</string>
 		</dict>
-		<key>AA0838C32F3B941A00049557</key>
-		<dict>
-			<key>isa</key>
-			<string>PBXBuildFile</string>
-			<key>fileRef</key>
-			<string>AA0838BE2F3B941A00049557</string>
-		</dict>
 		<key>E58000011</key>
 		<dict>
 			<key>path</key>
@@ -10060,17 +9796,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<string>PBXFileReference</string>
 			<key>name</key>
 			<string>RcloneBridge.swift</string>
-			<key>lastKnownFileType</key>
-			<string>sourcecode.swift</string>
-			<key>sourceTree</key>
-			<string>&lt;group&gt;</string>
-		</dict>
-		<key>AA26CCBD2F31080100AECF2D</key>
-		<dict>
-			<key>path</key>
-			<string>ISHTerminalView.swift</string>
-			<key>isa</key>
-			<string>PBXFileReference</string>
 			<key>lastKnownFileType</key>
 			<string>sourcecode.swift</string>
 			<key>sourceTree</key>
@@ -10326,7 +10051,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<string>E5VMB0015</string>
 				<string>E5VMB0016</string>
 				<string>E5VMB0017</string>
-				<string>E5VMC0011</string>
 				<string>E5VMC0012</string>
 				<string>E5VMD0011</string>
 				<string>E5VMC0013</string>
@@ -10359,7 +10083,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<string>E5VMSPL016R</string>
 				<string>E5PPR0011</string>
 				<string>E5ITL0011</string>
-				<string>E5AJS0011</string>
 				<string>E5UAM0011</string>
 				<string>E5AON0011</string>
 				<string>E5FIO0011</string>
@@ -10655,8 +10378,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<string>YES</string>
 				<key>GCC_PREPROCESSOR_DEFINITIONS</key>
 				<array>
-					<string>ISH_INTERNAL=1</string>
-					<string>GUEST_ARM64=1</string>
 					<string>$(inherited)</string>
 				</array>
 				<key>CLANG_WARN_ENUM_CONVERSION</key>
@@ -10781,13 +10502,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<string>sourcecode.swift</string>
 			<key>sourceTree</key>
 			<string>&lt;group&gt;</string>
-		</dict>
-		<key>E5A000001</key>
-		<dict>
-			<key>isa</key>
-			<string>PBXBuildFile</string>
-			<key>fileRef</key>
-			<string>E5A000011</string>
 		</dict>
 		<key>A1B2C3D4E5F60718293A4B5C</key>
 		<dict>
@@ -11136,13 +10850,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<key>sourceTree</key>
 			<string>&lt;group&gt;</string>
 		</dict>
-		<key>E5A0J1T0B1F0000000000001</key>
-		<dict>
-			<key>isa</key>
-			<string>PBXBuildFile</string>
-			<key>fileRef</key>
-			<string>E5A0J1T0F1E0000000000001</string>
-		</dict>
 		<key>E5F200006</key>
 		<dict>
 			<key>isa</key>
@@ -11330,23 +11037,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<string>PBXBuildFile</string>
 			<key>fileRef</key>
 			<string>FK1000010000000000000003</string>
-		</dict>
-		<key>AA26BD2D2F2E659300AECF2D</key>
-		<dict>
-			<key>buildActionMask</key>
-			<string>2147483647</string>
-			<key>dstSubfolderSpec</key>
-			<string>7</string>
-			<key>isa</key>
-			<string>PBXCopyFilesBuildPhase</string>
-			<key>runOnlyForDeploymentPostprocessing</key>
-			<string>0</string>
-			<key>dstPath</key>
-			<string></string>
-			<key>files</key>
-			<array/>
-			<key>name</key>
-			<string>Copy Alpine Rootfs</string>
 		</dict>
 		<key>E5CSSPL019B</key>
 		<dict>
@@ -11539,17 +11229,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<string>PBXFileReference</string>
 			<key>lastKnownFileType</key>
 			<string>sourcecode.swift</string>
-			<key>sourceTree</key>
-			<string>&lt;group&gt;</string>
-		</dict>
-		<key>E5A000011</key>
-		<dict>
-			<key>path</key>
-			<string>default_mount</string>
-			<key>isa</key>
-			<string>PBXFileReference</string>
-			<key>lastKnownFileType</key>
-			<string>folder</string>
 			<key>sourceTree</key>
 			<string>&lt;group&gt;</string>
 		</dict>
@@ -11926,13 +11605,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<key>sourceTree</key>
 			<string>&lt;group&gt;</string>
 		</dict>
-		<key>E5CR00001</key>
-		<dict>
-			<key>isa</key>
-			<string>PBXBuildFile</string>
-			<key>fileRef</key>
-			<string>E5CR00011</string>
-		</dict>
 		<key>EAB00001C</key>
 		<dict>
 			<key>path</key>
@@ -12200,17 +11872,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<key>fileRef</key>
 			<string>E5TWF002</string>
 		</dict>
-		<key>AA26CCBB2F31080100AECF2D</key>
-		<dict>
-			<key>path</key>
-			<string>ISHKernel.m</string>
-			<key>isa</key>
-			<string>PBXFileReference</string>
-			<key>lastKnownFileType</key>
-			<string>sourcecode.c.objc</string>
-			<key>sourceTree</key>
-			<string>&lt;group&gt;</string>
-		</dict>
 		<key>E5U000001</key>
 		<dict>
 			<key>isa</key>
@@ -12263,7 +11924,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<key>files</key>
 			<array>
 				<string>E51000004</string>
-				<string>E5A000001</string>
 				<string>E5U000002</string>
 				<string>E5V000002</string>
 				<string>AA71B0222F44BEB200A28A5E</string>
@@ -12279,8 +11939,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<string>D4C84C1842D37CE989EF5AC9</string>
 				<string>9AB4751F1CDD650D51A70787</string>
 				<string>2F7422003D4691484AFC3A91</string>
-				<string>0794A8793D8088FC8F2CFF74</string>
-				<string>5C65A03CEF2CE29D6B940074</string>
 				<string>6404D79DAE600EB3A30B991A</string>
 				<string>0AE50E00EE5CC0B920509B33</string>
 				<string>94AA958B31D66274E1558152</string>
@@ -12671,17 +12329,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<key>fileRef</key>
 			<string>E5TWS002</string>
 		</dict>
-		<key>E5CR00011</key>
-		<dict>
-			<key>path</key>
-			<string>ShellCommandRingBuffer.swift</string>
-			<key>isa</key>
-			<string>PBXFileReference</string>
-			<key>lastKnownFileType</key>
-			<string>sourcecode.swift</string>
-			<key>sourceTree</key>
-			<string>&lt;group&gt;</string>
-		</dict>
 		<key>E5ICM0011</key>
 		<dict>
 			<key>path</key>
@@ -12838,19 +12485,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<string>sourcecode.swift</string>
 			<key>sourceTree</key>
 			<string>&lt;group&gt;</string>
-		</dict>
-		<key>AA0838CB2F3CA8A900049557</key>
-		<dict>
-			<key>path</key>
-			<string>Terminal</string>
-			<key>isa</key>
-			<string>PBXFileSystemSynchronizedRootGroup</string>
-			<key>explicitFileTypes</key>
-			<dict/>
-			<key>sourceTree</key>
-			<string>&lt;group&gt;</string>
-			<key>explicitFolders</key>
-			<array/>
 		</dict>
 		<key>E5D00005</key>
 		<dict>
@@ -14047,24 +13681,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<key>fileRef</key>
 			<string>E5CSSPL018R</string>
 		</dict>
-		<key>AA26CCC02F31080100AECF2D</key>
-		<dict>
-			<key>path</key>
-			<string>ISHKernel.h</string>
-			<key>isa</key>
-			<string>PBXFileReference</string>
-			<key>lastKnownFileType</key>
-			<string>sourcecode.c.h</string>
-			<key>sourceTree</key>
-			<string>&lt;group&gt;</string>
-		</dict>
-		<key>AA0838FF2F3B941A00049557</key>
-		<dict>
-			<key>isa</key>
-			<string>PBXBuildFile</string>
-			<key>fileRef</key>
-			<string>AA0838FE2F3B941A00049557</string>
-		</dict>
 		<key>E5S000001</key>
 		<dict>
 			<key>isa</key>
@@ -14288,14 +13904,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<string>NO</string>
 				<key>CODE_SIGN_STYLE</key>
 				<string>Automatic</string>
-				<key>OTHER_LDFLAGS</key>
-				<array>
-					<string>-lish_emu</string>
-					<string>-lish</string>
-					<string>-lfakefs</string>
-					<string>-force_load</string>
-					<string>$(ISH_LIBS_DIR)/libish_aot.a</string>
-				</array>
 				<key>IPHONEOS_DEPLOYMENT_TARGET</key>
 				<string>18.0</string>
 				<key>INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace</key>
@@ -14315,8 +13923,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<string></string>
 				<key>HEADER_SEARCH_PATHS</key>
 				<array>
-					<string>$(SRCROOT)/../../deps/include</string>
-					<string>$(SRCROOT)/../../deps/include/ish</string>
 					<string>$(SRCROOT)/NativeOffloads</string>
 					<string>$(SRCROOT)/../../deps/frameworks/FFmpeg.framework/Headers</string>
 					<string>$(SRCROOT)/Vendor/cppjieba/include</string>
@@ -14324,8 +13930,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				</array>
 				<key>INFOPLIST_KEY_UILaunchStoryboardName</key>
 				<string>Launch Screen</string>
-				<key>LIBRARY_SEARCH_PATHS</key>
-				<string>$(ISH_LIBS_DIR)</string>
 				<key>CODE_SIGN_ENTITLEMENTS</key>
 				<string>$(SRCROOT)/../../../../Integration/VoiceContextAgent.entitlements</string>
 				<key>PRODUCT_NAME</key>
@@ -14340,8 +13944,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<string>UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight</string>
 				<key>ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS</key>
 				<string>YES</string>
-				<key>ISH_LIBS_DIR[sdk=iphonesimulator*]</key>
-				<string>$(SRCROOT)/../../deps/libs/iphonesimulator</string>
 				<key>INFOPLIST_KEY_NSSupportsLiveActivitiesFrequentUpdates</key>
 				<string>YES</string>
 				<key>ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES</key>
@@ -14356,8 +13958,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<string>YES</string>
 				<key>INFOPLIST_KEY_CFBundleDisplayName</key>
 				<string>一芥伙伴</string>
-				<key>ISH_LIBS_DIR</key>
-				<string>$(SRCROOT)/../../deps/libs</string>
 				<key>PRODUCT_BUNDLE_IDENTIFIER</key>
 				<string>YiJie.speech-note</string>
 				<key>SUPPORTED_PLATFORMS</key>
@@ -14367,9 +13967,9 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<key>PRODUCT_MODULE_NAME</key>
 				<string>Minis</string>
 				<key>SWIFT_ACTIVE_COMPILATION_CONDITIONS</key>
-				<string>$(inherited) VOICE_AGENT_FUSION</string>
+				<string>$(inherited) VOICE_AGENT_FUSION DISABLE_ISH_RUNTIME</string>
 				<key>GCC_PREPROCESSOR_DEFINITIONS</key>
-				<string>$(inherited) VOICE_AGENT_FUSION=1</string>
+				<string>$(inherited) VOICE_AGENT_FUSION=1 DISABLE_ISH_RUNTIME=1</string>
 				<key>YIMA_BRANDING_DIR</key>
 				<string>$(SRCROOT)/../../../../Integration/Resources/Branding/VoiceContextAgent/Debug</string>
 			</dict>
@@ -15029,17 +14629,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 		<dict>
 			<key>path</key>
 			<string>BrowserSheetView.swift</string>
-			<key>isa</key>
-			<string>PBXFileReference</string>
-			<key>lastKnownFileType</key>
-			<string>sourcecode.swift</string>
-			<key>sourceTree</key>
-			<string>&lt;group&gt;</string>
-		</dict>
-		<key>AA0838BF2F3B941A00049557</key>
-		<dict>
-			<key>path</key>
-			<string>RootfsResetButton.swift</string>
 			<key>isa</key>
 			<string>PBXFileReference</string>
 			<key>lastKnownFileType</key>
@@ -15793,13 +15382,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<key>sourceTree</key>
 			<string>&lt;group&gt;</string>
 		</dict>
-		<key>E5F000001</key>
-		<dict>
-			<key>isa</key>
-			<string>PBXBuildFile</string>
-			<key>fileRef</key>
-			<string>E5F000011</string>
-		</dict>
 		<key>E5CSSPL005R</key>
 		<dict>
 			<key>path</key>
@@ -16296,17 +15878,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<key>sourceTree</key>
 			<string>&lt;group&gt;</string>
 		</dict>
-		<key>AA0838D12F3B941A00049557</key>
-		<dict>
-			<key>path</key>
-			<string>CurrentRoot.m</string>
-			<key>isa</key>
-			<string>PBXFileReference</string>
-			<key>lastKnownFileType</key>
-			<string>sourcecode.c.objc</string>
-			<key>sourceTree</key>
-			<string>&lt;group&gt;</string>
-		</dict>
 		<key>E5MNT0001</key>
 		<dict>
 			<key>isa</key>
@@ -16393,17 +15964,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<string>PBXBuildFile</string>
 			<key>fileRef</key>
 			<string>F1MCPOAUTH</string>
-		</dict>
-		<key>E5F000011</key>
-		<dict>
-			<key>path</key>
-			<string>ISHExecutionCoordinator.swift</string>
-			<key>isa</key>
-			<string>PBXFileReference</string>
-			<key>lastKnownFileType</key>
-			<string>sourcecode.swift</string>
-			<key>sourceTree</key>
-			<string>&lt;group&gt;</string>
 		</dict>
 		<key>E5TH0R002</key>
 		<dict>
@@ -16840,13 +16400,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<string>PBXBuildFile</string>
 			<key>fileRef</key>
 			<string>E5L200BT1</string>
-		</dict>
-		<key>AA26CCBE2F31080100AECF2D</key>
-		<dict>
-			<key>isa</key>
-			<string>PBXBuildFile</string>
-			<key>fileRef</key>
-			<string>AA26CCBF2F31080100AECF2D</string>
 		</dict>
 		<key>E51000014</key>
 		<dict>
@@ -17362,14 +16915,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<string>NO</string>
 				<key>CODE_SIGN_STYLE</key>
 				<string>Automatic</string>
-				<key>OTHER_LDFLAGS</key>
-				<array>
-					<string>-lish_emu</string>
-					<string>-lish</string>
-					<string>-lfakefs</string>
-					<string>-force_load</string>
-					<string>$(ISH_LIBS_DIR)/libish_aot.a</string>
-				</array>
 				<key>IPHONEOS_DEPLOYMENT_TARGET</key>
 				<string>18.0</string>
 				<key>INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace</key>
@@ -17389,8 +16934,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<string></string>
 				<key>HEADER_SEARCH_PATHS</key>
 				<array>
-					<string>$(SRCROOT)/../../deps/include</string>
-					<string>$(SRCROOT)/../../deps/include/ish</string>
 					<string>$(SRCROOT)/NativeOffloads</string>
 					<string>$(SRCROOT)/../../deps/frameworks/FFmpeg.framework/Headers</string>
 					<string>$(SRCROOT)/Vendor/cppjieba/include</string>
@@ -17398,8 +16941,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				</array>
 				<key>INFOPLIST_KEY_UILaunchStoryboardName</key>
 				<string>Launch Screen</string>
-				<key>LIBRARY_SEARCH_PATHS</key>
-				<string>$(ISH_LIBS_DIR)</string>
 				<key>CODE_SIGN_ENTITLEMENTS</key>
 				<string>$(SRCROOT)/../../../../Integration/VoiceContextAgent.entitlements</string>
 				<key>PRODUCT_NAME</key>
@@ -17414,8 +16955,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<string>UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight</string>
 				<key>ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS</key>
 				<string>YES</string>
-				<key>ISH_LIBS_DIR[sdk=iphonesimulator*]</key>
-				<string>$(SRCROOT)/../../deps/libs/iphonesimulator</string>
 				<key>INFOPLIST_KEY_NSSupportsLiveActivitiesFrequentUpdates</key>
 				<string>YES</string>
 				<key>ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES</key>
@@ -17430,8 +16969,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<string>YES</string>
 				<key>INFOPLIST_KEY_CFBundleDisplayName</key>
 				<string>一芥伙伴</string>
-				<key>ISH_LIBS_DIR</key>
-				<string>$(SRCROOT)/../../deps/libs</string>
 				<key>PRODUCT_BUNDLE_IDENTIFIER</key>
 				<string>YiJie.speech-note</string>
 				<key>SUPPORTED_PLATFORMS</key>
@@ -17441,9 +16978,9 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<key>PRODUCT_MODULE_NAME</key>
 				<string>Minis</string>
 				<key>SWIFT_ACTIVE_COMPILATION_CONDITIONS</key>
-				<string>$(inherited) VOICE_AGENT_FUSION</string>
+				<string>$(inherited) VOICE_AGENT_FUSION DISABLE_ISH_RUNTIME</string>
 				<key>GCC_PREPROCESSOR_DEFINITIONS</key>
-				<string>$(inherited) VOICE_AGENT_FUSION=1</string>
+				<string>$(inherited) VOICE_AGENT_FUSION=1 DISABLE_ISH_RUNTIME=1</string>
 				<key>YIMA_BRANDING_DIR</key>
 				<string>$(SRCROOT)/../../../../Integration/Resources/Branding/VoiceContextAgent/Release</string>
 			</dict>
@@ -17595,16 +17132,7 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<key>isa</key>
 			<string>PBXGroup</string>
 			<key>children</key>
-			<array>
-				<string>AA0838CB2F3CA8A900049557</string>
-				<string>AA26CCC02F31080100AECF2D</string>
-				<string>AA26CCBB2F31080100AECF2D</string>
-				<string>AA0838D42F3B941A00049557</string>
-				<string>AA0838D12F3B941A00049557</string>
-				<string>E55000011</string>
-				<string>E55000012</string>
-				<string>AA26CCBF2F31080100AECF2D</string>
-			</array>
+			<array/>
 			<key>sourceTree</key>
 			<string>&lt;group&gt;</string>
 		</dict>
@@ -21426,6 +20954,78 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<key>fileRef</key>
 			<string>ED3DE82958E564978AB5E0F7</string>
 		</dict>
+		<key>2E5C77734922E5F7E2CB9EB4</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>path</key>
+			<string>../../../../Integration/App/MCPAgentTools.swift</string>
+			<key>sourceTree</key>
+			<string>SOURCE_ROOT</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+		</dict>
+		<key>D456CDB21A2C4F8F40B7A9E1</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>2E5C77734922E5F7E2CB9EB4</string>
+		</dict>
+		<key>0A6744D20F3A1D7D4250870C</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>path</key>
+			<string>../../../../Integration/App/MCPClientManager.swift</string>
+			<key>sourceTree</key>
+			<string>SOURCE_ROOT</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+		</dict>
+		<key>0AEEB39B8107FEEAD5DD2297</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>0A6744D20F3A1D7D4250870C</string>
+		</dict>
+		<key>9A1AB015F48425DE758616A5</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>path</key>
+			<string>../../../../Integration/App/MCPHTTPTransport.swift</string>
+			<key>sourceTree</key>
+			<string>SOURCE_ROOT</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+		</dict>
+		<key>A3646D84D24540D2BD79208A</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>9A1AB015F48425DE758616A5</string>
+		</dict>
+		<key>EC70D04B7EDB7901AFBD655E</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>path</key>
+			<string>../../../../Integration/App/MCPProtocol.swift</string>
+			<key>sourceTree</key>
+			<string>SOURCE_ROOT</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+		</dict>
+		<key>B26F479D69F65D7C89C24AB7</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>EC70D04B7EDB7901AFBD655E</string>
+		</dict>
 		<key>E6448D12DD8C2BDCA0E01183</key>
 		<dict>
 			<key>isa</key>
@@ -21569,6 +21169,24 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<string>PBXBuildFile</string>
 			<key>fileRef</key>
 			<string>CF6F423310B87AC1B6F34466</string>
+		</dict>
+		<key>DC2776FFECFC9CA90781B9B9</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>path</key>
+			<string>../../../../Integration/App/NativeCapabilityTools.swift</string>
+			<key>sourceTree</key>
+			<string>SOURCE_ROOT</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+		</dict>
+		<key>7585202D581B65FC371ECC10</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>DC2776FFECFC9CA90781B9B9</string>
 		</dict>
 		<key>8B138451D5A0F64885C81AE7</key>
 		<dict>
@@ -22308,6 +21926,24 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<key>fileRef</key>
 			<string>E9B5E24D5ABC921EDD6B5B63</string>
 		</dict>
+		<key>2A72F3A9B52D00F946EF2771</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>path</key>
+			<string>../../../../Integration/NativeOffloads/NativeOffloadDirectRegistry.m</string>
+			<key>sourceTree</key>
+			<string>SOURCE_ROOT</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.c.objc</string>
+		</dict>
+		<key>C29D8A345F95B5B4B149CF0E</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>2A72F3A9B52D00F946EF2771</string>
+		</dict>
 		<key>44FA46CCE0322629D0CB3BE4</key>
 		<dict>
 			<key>isa</key>
@@ -22775,42 +22411,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<key>fileRef</key>
 			<string>1F735BF4F13D0C06676E8EA3</string>
 		</dict>
-		<key>BB58CED6356596549CF5841E</key>
-		<dict>
-			<key>isa</key>
-			<string>PBXFileReference</string>
-			<key>path</key>
-			<string>../../deps/resources/alpine-rootfs.zip</string>
-			<key>sourceTree</key>
-			<string>SOURCE_ROOT</string>
-			<key>lastKnownFileType</key>
-			<string>archive.zip</string>
-		</dict>
-		<key>0794A8793D8088FC8F2CFF74</key>
-		<dict>
-			<key>isa</key>
-			<string>PBXBuildFile</string>
-			<key>fileRef</key>
-			<string>BB58CED6356596549CF5841E</string>
-		</dict>
-		<key>8BEB9335C23819137D9F1E64</key>
-		<dict>
-			<key>isa</key>
-			<string>PBXFileReference</string>
-			<key>path</key>
-			<string>../../deps/resources/RootfsPatch.bundle</string>
-			<key>sourceTree</key>
-			<string>SOURCE_ROOT</string>
-			<key>lastKnownFileType</key>
-			<string>wrapper.plug-in</string>
-		</dict>
-		<key>5C65A03CEF2CE29D6B940074</key>
-		<dict>
-			<key>isa</key>
-			<string>PBXBuildFile</string>
-			<key>fileRef</key>
-			<string>8BEB9335C23819137D9F1E64</string>
-		</dict>
 		<key>7DFC1CF26EA83D1E38DA3EAB</key>
 		<dict>
 			<key>isa</key>
@@ -23005,8 +22605,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<key>GCC_PREPROCESSOR_DEFINITIONS</key>
 				<array>
 					<string>DEBUG=1</string>
-					<string>ISH_INTERNAL=1</string>
-					<string>GUEST_ARM64=1</string>
 					<string>$(inherited)</string>
 				</array>
 				<key>CLANG_WARN_OBJC_LITERAL_CONVERSION</key>
@@ -23056,14 +22654,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<string>NO</string>
 				<key>CODE_SIGN_STYLE</key>
 				<string>Automatic</string>
-				<key>OTHER_LDFLAGS</key>
-				<array>
-					<string>-lish_emu</string>
-					<string>-lish</string>
-					<string>-lfakefs</string>
-					<string>-force_load</string>
-					<string>$(ISH_LIBS_DIR)/libish_aot.a</string>
-				</array>
 				<key>IPHONEOS_DEPLOYMENT_TARGET</key>
 				<string>18.0</string>
 				<key>INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace</key>
@@ -23083,8 +22673,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<string></string>
 				<key>HEADER_SEARCH_PATHS</key>
 				<array>
-					<string>$(SRCROOT)/../../deps/include</string>
-					<string>$(SRCROOT)/../../deps/include/ish</string>
 					<string>$(SRCROOT)/NativeOffloads</string>
 					<string>$(SRCROOT)/../../deps/frameworks/FFmpeg.framework/Headers</string>
 					<string>$(SRCROOT)/Vendor/cppjieba/include</string>
@@ -23092,8 +22680,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				</array>
 				<key>INFOPLIST_KEY_UILaunchStoryboardName</key>
 				<string>Launch Screen</string>
-				<key>LIBRARY_SEARCH_PATHS</key>
-				<string>$(ISH_LIBS_DIR)</string>
 				<key>CODE_SIGN_ENTITLEMENTS</key>
 				<string>$(SRCROOT)/../../../../Integration/VoiceContextAgentDev.entitlements</string>
 				<key>PRODUCT_NAME</key>
@@ -23108,8 +22694,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<string>UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight</string>
 				<key>ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS</key>
 				<string>YES</string>
-				<key>ISH_LIBS_DIR[sdk=iphonesimulator*]</key>
-				<string>$(SRCROOT)/../../deps/libs/iphonesimulator</string>
 				<key>INFOPLIST_KEY_NSSupportsLiveActivitiesFrequentUpdates</key>
 				<string>YES</string>
 				<key>ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES</key>
@@ -23124,8 +22708,6 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<string>YES</string>
 				<key>INFOPLIST_KEY_CFBundleDisplayName</key>
 				<string>一芥伙伴 Dev</string>
-				<key>ISH_LIBS_DIR</key>
-				<string>$(SRCROOT)/../../deps/libs</string>
 				<key>PRODUCT_BUNDLE_IDENTIFIER</key>
 				<string>YiJie.speech-note.dev</string>
 				<key>SUPPORTED_PLATFORMS</key>
@@ -23135,9 +22717,9 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<key>PRODUCT_MODULE_NAME</key>
 				<string>Minis</string>
 				<key>SWIFT_ACTIVE_COMPILATION_CONDITIONS</key>
-				<string>$(inherited) VOICE_AGENT_FUSION VOICE_AGENT_DEV</string>
+				<string>$(inherited) VOICE_AGENT_FUSION DISABLE_ISH_RUNTIME VOICE_AGENT_DEV</string>
 				<key>GCC_PREPROCESSOR_DEFINITIONS</key>
-				<string>$(inherited) VOICE_AGENT_FUSION=1</string>
+				<string>$(inherited) VOICE_AGENT_FUSION=1 DISABLE_ISH_RUNTIME=1</string>
 				<key>YIMA_BRANDING_DIR</key>
 				<string>$(SRCROOT)/../../../../Integration/Resources/Branding/VoiceContextAgent/Debug-Dev</string>
 			</dict>

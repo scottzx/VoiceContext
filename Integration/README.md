@@ -88,12 +88,12 @@ build/test-global-preferences
 
 | 能力 | 来源（相对 `Vendor/Phone/src/ios`） | 当前验证 |
 |---|---|---|
-| 模型、认证、聊天、会话 | `Providers/`、`Agent/Chat/`、`Agent/Session/` | 全部主 target 编译输入保留 |
-| shell、Alpine、文件工具 | `iSH/`、`Agent/ISH/`、`Agent/Shell/`、`NativeOffloads/` | 链接原生依赖，包内包含 Alpine 与 RootfsPatch |
-| Skills | `Agent/Session/SkillStore.swift`、`Views/Skills/` | 原安装/加载链保留，增加录音 Skill 登记 |
+| 模型、认证、聊天、会话 | `Providers/`、`Agent/Chat/`、`Agent/Session/` | 全部非 iSH 主 target 编译输入保留 |
+| 沙箱文件与工作区路由 | `Integration/App/WorkspacePathRouter.swift`、`Agent/Chat/AIChatViewModel+FileTools.swift` | 方案 A 默认开启 `DISABLE_ISH_RUNTIME`，纯 Swift 宿主沙箱路由；零 `libish*.a`/`libfakefs.a` 与零 `alpine-rootfs.zip`/`RootfsPatch.bundle` |
+| Skills | `Agent/Session/SkillStore.swift`、`Views/Skills/` | 宿主目录直接加载，不再触碰 `alpine-rootfs`/`meta.db`，增加录音 Skill 登记 |
 | 浏览器、WebApp | `Agent/BrowserUse/`、`WebApp/` | 管理页与工具链保留，接入录音音频抑制 |
-| AgentKit、子任务、MCP、记忆 | `AgentKit/`、完整 phone Agent 相关源码及 shared/apple | 原装配整体保留；已有占位能力不提升为完成状态 |
-| 原生 Apple 工具 | `NativeOffloads/`（27 个 `*Offload.m`） | 参与编译；权限及系统服务尚未逐项运行 |
+| AgentKit、子任务、MCP、记忆 | `AgentKit/`、`Integration/App/MCP*.swift`、`Agent/Session/MCPStore.swift` | MCP 升级为纯 Swift HTTP / Streamable HTTP+SSE 原生客户端（Keychain OAuth + `$$VARNAME`），屏蔽本地 STDIO |
+| 原生 Apple / 平台工具 | `NativeOffloads/`（29 组原生模块）+ `Integration/NativeOffloads/NativeOffloadDirectRegistry.m` | 全部 29 组原生能力改为进程内直调并按 `apple_core`/`apple_personal`/`apple_media_sensors`/`minis_platform`/`yima_extensions` 分组暴露；权限及系统服务尚未逐项真机运行 |
 | 后台、通知、同步 | `Agent/Background/`、`Agent/Sync/`、`Shared/` | 原链路保留，新容器 ID 已映射；受 iOS 生命周期限制 |
 | 分享、Agent Widget、FileProvider | `ShareExtension/`、`AgentWidget/`、`FileProvider/` | 三个扩展与原 RecordWidget 均已构建并嵌入 |
 | 原录音/ASR/文档 | 原 `speech_note` 源码 | 原模块构建链保留；免费转写和模型下载的本次验证另行记录 |
@@ -111,8 +111,8 @@ bash tools/integration/build_device.sh
 已有工作区的依赖缓存已经就位；`build/`、原生缓存和生成资源不提交。新 checkout 需要：
 
 1. 恢复原听记使用的 `speech_note/speech_note/Frameworks/TranscribeCpp.xcframework`（原仓库既有依赖约定）。构建保留模型清单和归因许可，四个权重由 App 按需下载；仅在开发机需要离线资源时运行 `zsh tools/fetch-model-resources.sh`。
-2. 在 `Vendor/Phone` 按 `BUILDING.md` 的 **iOS 真机**流程依次构建 `deps/build_lame.sh`、`deps/build_ffmpeg.sh`、`deps/build_ish.sh`、`deps/prepare_alpine_rootfs.sh` 和 `deps/build_rclone_ios.sh`（需要 Go 1.25 或兼容工具链，仅生成 iphoneos slice），或从相同来源缓存复制 `deps/{libs,include,frameworks,resources}`。首次导入使用本机缓存；v1.13 合并时已重建 iSH 和 Rclone，其余依赖继续使用原缓存，未声称全量干净重建。
-3. 运行 `python3 tools/integration/generate_project.py`。它会生成 assets/strings 和工程，并从 example 创建不含凭据的本地 provider 配置。
+2. 在 `Vendor/Phone` 按 `BUILDING.md` 的 **iOS 真机**流程构建 `deps/build_lame.sh`、`deps/build_ffmpeg.sh` 和 `deps/build_rclone_ios.sh`（需要 Go 1.25 或兼容工具链，仅生成 iphoneos slice），或从相同来源缓存复制 `deps/{libs,include,frameworks,resources}`。按[剥离 iSH 架构方案](../docs/architecture/remove-ish-runtime.md)（方案 A），产品默认启用 `DISABLE_ISH_RUNTIME`，**不再需要**构建 `build_ish.sh` / `prepare_alpine_rootfs.sh` 或提供 `alpine-rootfs.zip` / `RootfsPatch.bundle`（仅当显式传入 `--enable-ish` 或 `VOICE_ENABLE_ISH=1` 做上游调试时才需要）。
+3. 运行 `python3 tools/integration/generate_project.py`。它默认以零 iSH 模式生成 assets/strings 和工程，并从 example 创建不含凭据的本地 provider 配置。
 4. 如 SwiftPM 尚无缓存，用 Xcode 解析 workspace 内已锁定的 `Package.resolved` 依赖，再执行设备编译。不要直接搬带有另一仓库绝对 artifact 路径的 `workspace-state.json`。
 
 `import_phone.py` 仅用于首次导入，会拒绝覆盖已有 Vendor。后续更新需对照来源清单人工合并本地补丁，不能重新覆盖。
@@ -125,9 +125,9 @@ python3 tools/integration/verify_fusion.py \
   --products build/VoiceContextAgent/Build/Products/Debug-Dev-iphoneos --check-cache
 ```
 
-审计正式身份产物时省略 `--variant development` 并使用 `Debug-iphoneos` 路径。两种模式都检查开发配置与正式配置的数据容器不重合、扩展身份前缀，以及录音 framework 的加载路径。
+审计正式身份产物时省略 `--variant development` 并使用 `Debug-iphoneos` 路径。两种模式都检查开发配置与正式配置的数据容器不重合、扩展身份前缀、录音 framework 的加载路径，以及**方案 A 零 iSH 合规门禁**（校验 `DISABLE_ISH_RUNTIME` 宏、剔除全部 iSH 源码/库/资源、清理 `Info.plist` 中的 `SLIRP`/`VM` 文案）。
 
-它核对当前 Phone 工程的 448 个编译输入（包含原有 403 个）、首次导入的 4643 个来源文件、产品身份、权限文案、原 Keychain、容器映射、四个扩展版本和关键资源，并确认两套工程排除四个模型权重。提供 `--products` 时还递归检查 App 内无权重且清单与归因许可完整。`--check-cache` 核对本次缓存指纹；自行重建原生库后二进制可不同，需要另行记录新构建来源。
+它核对当前 Phone 工程保留的 518 个非 iSH 编译输入、首次导入的来源文件清单、产品身份、权限文案、原 Keychain、容器映射、四个扩展版本和关键资源，并确认两套工程排除四个模型权重。提供 `--products` 时还递归检查 App 内无按需模型权重、无 iSH/Alpine/AOJIT/pi 黑名单产物，并对主二进制执行 `nm -gU` / `nm` 零 iSH 符号扫描。`--check-cache` 核对本次缓存指纹；自行重建原生库后二进制可不同，需要另行记录新构建来源。
 
 ## 来源与本地补丁
 

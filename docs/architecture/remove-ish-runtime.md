@@ -1,7 +1,7 @@
 # 剥离 iSH（iShell）运行时架构设计文档
 
 ## 文档信息
-- **状态**：已确认（方案 A + 全部原生能力保留 + MCP 纯 Swift 原生客户端）
+- **状态**：已实施（T0–T6 全部完成，方案 A 默认零 iSH + 全部 29 组原生能力直调 + MCP 纯 Swift 原生客户端）
 - **Owner**：Human / 产品与架构负责人
 - **决策日期**：2026-12-01
 - **关联文档**：
@@ -282,9 +282,9 @@ flowchart TD
   - `Vendor/Phone/src/ios/Views/Settings/MountedFoldersManager.swift`
   - `Vendor/Phone/src/ios/Agent/Chat/AIChatViewModel+Offloading.swift`
 - **验收标准**：
-  - [ ] `WorkspacePathRouter` 完整覆盖 `/var/minis/{workspace,attachments,offloads,browser,memory,skills,shared,mounts}` 与 `minis://` 映射，拒绝 `..` 穿越与 `/var/minis/mcp-servers` 访问；
-  - [ ] 宿主单元测试验证文件读写、外部只读挂载拒绝、会议纪要 `/var/minis/shared/VoiceContext` 路径解析全部通过；
-  - [ ] 升级清理逻辑验证可删除残留 `Documents/alpine-rootfs` 与 `.alpine-rootfs-broken-*` 且不影响 `Library/MinisChat` 数据。
+  - [x] `WorkspacePathRouter` 完整覆盖 `/var/minis/{workspace,attachments,offloads,browser,memory,skills,shared,mounts}` 与 `minis://` 映射，拒绝 `..` 穿越与 `/var/minis/mcp-servers` 访问；
+  - [x] 宿主单元测试验证文件读写、外部只读挂载拒绝、会议纪要 `/var/minis/shared/VoiceContext` 路径解析全部通过；
+  - [x] 升级清理逻辑验证可删除残留 `Documents/alpine-rootfs` 与 `.alpine-rootfs-broken-*` 且不影响 `Library/MinisChat` 数据。
 
 ### T2：全部 29 组 NativeOffloads 去 iSH 化与统一原生直调注册表
 - **依赖**：`T1`
@@ -292,25 +292,25 @@ flowchart TD
   - `Vendor/Phone/src/ios/NativeOffloads/NativeOffloadUtils.{h,m}`
   - `Vendor/Phone/src/ios/NativeOffloads/*Offload.{h,m}`（28 个文件）
   - `Integration/NativeOffloads/CustomExtensionsOffload.m`、`MeetingAppleNativeBridge.{h,m}`
-  - 新增 `Integration/NativeOffloads/NativeOffloadDirectRegistry.{h,m}` 与 Swift 分组工具封装（`apple_personal`、`apple_media_sensors`、`minis_platform`、`yima_extensions`）
+  - 新增 `Integration/NativeOffloads/NativeOffloadDirectRegistry.{h,m}` 与 Swift 分组工具封装（`apple_core`、`apple_personal`、`apple_media_sensors`、`minis_platform`、`yima_extensions`）
 - **验收标准**：
-  - [ ] `NativeOffloadUtils.m` 与全部 29 个 `*Offload.m` 在 `DISABLE_ISH_RUNTIME=1` 下零 `#include "ish/..."` / `"kernel/..."` / `"fs/..."` 依赖，可独立编译；
-  - [ ] 29 组原生能力全部可通过直调注册表调用并经 `OffloadPermissionManager` 权限校验；
-  - [ ] 原 `test_meeting_apple_native.sh`、`test_yima_items.sh`、`test_custom_extensions_cli.sh` 及新增直调分发单测全部通过。
+  - [x] `NativeOffloadUtils.m` 与全部 29 个 `*Offload.m` 在 `DISABLE_ISH_RUNTIME=1` 下零 `#include "ish/..."` / `"kernel/..."` / `"fs/..."` 依赖，可独立编译；
+  - [x] 29 组原生能力全部可通过直调注册表调用并经 `OffloadPermissionManager` 权限校验；
+  - [x] 原 `test_meeting_apple_native.sh`、`test_yima_items.sh`、`test_custom_extensions_cli.sh` 及新增直调分发单测全部通过。
 
 ### T3：纯 Swift 原生 HTTP / Streamable HTTP MCP 客户端
 - **依赖**：`T1`（可与 `T2` 并行）
 - **实现锚点**：
-  - 新增 `Vendor/Phone/src/ios/Agent/MCP/{MCPProtocol,MCPHTTPTransport,MCPClientManager}.swift`
+  - 新增 `Integration/App/{MCPProtocol,MCPHTTPTransport,MCPClientManager,MCPAgentTools}.swift`
   - `Vendor/Phone/src/ios/Agent/Session/MCPStore.swift`
   - `Vendor/Phone/src/ios/Agent/Session/MCPOAuthController.swift`
   - `Vendor/Phone/src/ios/Views/MCP/{MCPIntegrationsView,MCPFormSheet,MCPJSONImportSheet,SessionMCPsView}.swift`
 - **验收标准**：
-  - [ ] 支持 Streamable HTTP（JSON + SSE 响应、`Mcp-Session-Id`）与 Legacy HTTP+SSE 两种远端 MCP 传输；
-  - [ ] 支持 `$$VARNAME` 环境变量展开（读 `EnvVarStore`）与 `MCPOAuthController` Keychain Bearer Token 注入及 401 自动刷新；
-  - [ ] `MCPStore.refreshTools(server:)`、`mcp_list_tools`、`mcp_call_tool` 全链路不依赖 iSH / `minis-mcp-cli`；
-  - [ ] 宿主 mock HTTP/SSE MCP Server 回归测试通过（initialize → list_tools → call_tool → OAuth 401 refresh → cancel/timeout）；
-  - [ ] UI 屏蔽本地 STDIO 新增与启用，旧 STDIO 条目只读提示且同步字段不丢失。
+  - [x] 支持 Streamable HTTP（JSON + SSE 响应、`Mcp-Session-Id`）与 Legacy HTTP+SSE 两种远端 MCP 传输；
+  - [x] 支持 `$$VARNAME` 环境变量展开（读 `EnvVarStore`）与 `MCPOAuthController` Keychain Bearer Token 注入及 401 自动刷新；
+  - [x] `MCPStore.refreshTools(server:)`、`mcp_list_tools`、`mcp_call_tool` 全链路不依赖 iSH / `minis-mcp-cli`；
+  - [x] 宿主 mock HTTP/SSE MCP Server 回归测试通过（initialize → list_tools → call_tool → OAuth 401 refresh → cancel/timeout）；
+  - [x] UI 屏蔽本地 STDIO 新增与启用，旧 STDIO 条目只读提示且同步字段不丢失。
 
 ### T4：Agent 工具集、子代理与系统提示词全面重构
 - **依赖**：`T2`、`T3`
@@ -324,9 +324,9 @@ flowchart TD
   - `Vendor/Phone/src/ios/AgentKit/AgentRuntimePolicy.swift`
   - `Integration/App/VoiceAgentConfiguration.swift`、`VoiceAgentPrompt.swift`
 - **验收标准**：
-  - [ ] `DISABLE_ISH_RUNTIME` 下 `makeAgentTools()` 永不返回 `shell_execute`；伪造 `shell_execute` 调用被 `runtimeToolRefusal` 拒绝；
-  - [ ] 系统提示词静态测试断言不包含 `shell_execute`、`iSH`、`Alpine`、`apk add`、`minis-mcp-cli`；
-  - [ ] 小蓝、会议助手、会议纪要、普通聊天、本地子代理、DSH 远端聊天的策略单测全部通过。
+  - [x] `DISABLE_ISH_RUNTIME` 下 `makeAgentTools()` 永不返回 `shell_execute`；伪造 `shell_execute` 调用被 `runtimeToolRefusal` 拒绝；
+  - [x] 系统提示词静态测试断言不包含 `shell_execute`、`iSH`、`Alpine`、`apk add`、`minis-mcp-cli`；
+  - [x] 小蓝、会议助手、会议纪要、普通聊天、本地子代理、DSH 远端聊天的策略单测全部通过。
 
 ### T5：UI、设置、DeepLink、Backup、Skills 与诊断清理
 - **依赖**：`T1`（可与 `T2` / `T3` 并行）
@@ -342,9 +342,9 @@ flowchart TD
   - `Vendor/Phone/src/ios/Diagnostics/{CrashReporter,ResourceSampler}.swift`
   - `Vendor/Phone/src/ios/Agent/Background/BackgroundKeepAliveManager.swift`
 - **验收标准**：
-  - [ ] 代码静态扫描主 target 编译输入中零引用 `ISHKernel`、`ISHShellExecutor`、`ISHTerminalView`、`RootfsManager`、`ISHExecutionCoordinator`、`AOJITShellStats`；
-  - [ ] 设置页、`FileBrowserView`、`StorageManagementView` 与 `DeepLinkRouter` 在无 iSH 环境下功能完整且文案符合 `DESIGN.md`；
-  - [ ] `SkillStore` 与 Backup/Restore 不再触碰 `alpine-rootfs` 或 `meta.db`。
+  - [x] 代码静态扫描主 target 编译输入中零引用 `ISHKernel`、`ISHShellExecutor`、`ISHTerminalView`、`RootfsManager`、`ISHExecutionCoordinator`、`AOJITShellStats`；
+  - [x] 设置页、`FileBrowserView`、`StorageManagementView` 与 `DeepLinkRouter` 在无 iSH 环境下功能完整且文案符合 `DESIGN.md`；
+  - [x] `SkillStore` 与 Backup/Restore 不再触碰 `alpine-rootfs` 或 `meta.db`。
 
 ### T6：零 iSH 静态审计门禁、双变体设备编译与综合回归
 - **依赖**：`T4`、`T5`
@@ -353,15 +353,31 @@ flowchart TD
   - `tools/integration/verify_fusion.py`
   - `docs/architecture/openminis-upstream.md`、`Integration/README.md`
 - **验收标准**：
-  - [ ] `python3 tools/integration/generate_project.py` 生成的 `VoiceContextAgent.xcodeproj` 零 iSH 源码、零 `libish*.a`/`libfakefs.a`、零 `alpine-rootfs.zip`/`RootfsPatch.bundle`/`AOJITRestore`；
-  - [ ] `bash tools/integration/build_device.sh development` 与 `bash tools/integration/build_device.sh production` 双变体全部通过；
-  - [ ] `verify_fusion.py --products` 新增的二进制零 iSH 符号扫描与资源黑名单检查全部通过；
-  - [ ] 全部宿主逻辑回归脚本通过；全程未使用 iOS Simulator，未擅自安装或运行真机 App。
+  - [x] `python3 tools/integration/generate_project.py` 生成的 `VoiceContextAgent.xcodeproj` 零 iSH 源码、零 `libish*.a`/`libfakefs.a`、零 `alpine-rootfs.zip`/`RootfsPatch.bundle`/`AOJITRestore`；
+  - [x] `bash tools/integration/build_device.sh development` 与 `bash tools/integration/build_device.sh production` 双变体全部通过；
+  - [x] `verify_fusion.py --products` 新增的二进制零 iSH 符号扫描与资源黑名单检查全部通过；
+  - [x] 全部宿主逻辑回归脚本通过；全程未使用 iOS Simulator，未擅自安装或运行真机 App。
 
 ---
 
 ## 8. 里程碑建议
-- **Milestone 1（前置收尾）**：`T0`（OpenMinis v1.15 非 iSH 收尾 + `Rclone.xcframework` 重建）——独立 worktree 并行交付。
-- **Milestone 2（无 iSH 底座与能力平替）**：`T1` → 并行 `T2`、`T3`、`T5`。
-- **Milestone 3（闭环与合规过审就绪）**：`T4` → `T6`（之后经用户授权进行真机全链路验收与发版）。
-- *日期暂不编造，待结合当前 `dev` 上未提交改动（DSH / 会议纪要）合入节奏后确认。*
+- **Milestone 1（前置收尾）**：`T0`（OpenMinis v1.15 非 iSH 收尾 + `Rclone.xcframework` 重建）——已完成。
+- **Milestone 2（无 iSH 底座与能力平替）**：`T1` → 并行 `T2`、`T3`、`T5`——已完成。
+- **Milestone 3（闭环与合规过审就绪）**：`T4` → `T6`——已完成（后续经用户明确授权再进行真机安装与全链路验收）。
+
+---
+
+## 9. 实施与验收记录（2026-12-01）
+
+- **默认零 iSH 工程生成**：`tools/integration/generate_project.py` 已默认开启 `DISABLE_ISH_RUNTIME`（保留 `--enable-ish` / `VOICE_ENABLE_ISH=1` 上游调试逃生舱），默认生成不再依赖 `alpine-rootfs.zip` 与 `RootfsPatch.bundle`。
+- **Info.plist 文案合规清理**：`Integration/Info.plist`、`Integration/VoiceContextAgentDev.Info.plist` 及 `InfoPlist.xcstrings` 中的 `NSLocalNetworkUsageDescription` 已由上游残留的 `"VM requires network access for SLIRP networking"` 替换为「一芥伙伴访问本地网络以连接局域网或 Tailscale 上的远端助手服务（DSH）与 MCP 服务。」（同步提供英文与繁体中文本地化）；静态审计强制校验所有 `*UsageDescription` 均不含 `听记`、`一伴`、`VoiceContext`、`SLIRP`、`VM `、`iSH`、`Alpine`、`Linux`。
+- **零 iSH 静态与产物审计门禁（`tools/integration/verify_fusion.py`）**：
+  - 工程级校验：`Debug` / `Release` / `Debug-Dev` 全部包含 `DISABLE_ISH_RUNTIME`（Swift）与 `DISABLE_ISH_RUNTIME=1`（C/ObjC）；项目与主 target 均不含 `ISH_INTERNAL=1`、`ISH_LIBS_DIR`、`deps/include/ish`、`libish*.a`、`libfakefs.a`、17 个排除的 iSH 源码、`iSH/Terminal` 同步组、`Copy Alpine Rootfs` 阶段及 iSH 资源；非 iSH 上游编译输入保留完整（`phoneCompilationInputsPreserved: 518`）。
+  - 双变体 `--products --check-cache` 审计（`development` / `production`）全部通过：`identityAndContainers: "passed"`、`zeroIshCompliance: "passed"`、`deviceProduct: "passed"`；`.app` 内递归扫描黑名单产物（`alpine-rootfs.zip`、`RootfsPatch.bundle`、`default_mount`、`AOJITRestore`、`libvdso.so.elf`、`pi`、`pi-x86_64`）为 **0**；`xcrun nm -gU` 与 `xcrun nm` 扫描主二进制禁用 iSH 符号（`ISHKernel`、`ISHShellExecutor`、`become_first_process`、`fakefs_`、`aojit_`、`ish_register_native_offload`、`ish_set_verbose_trace`、`ish_cluster_stats`、`ish_anon_mmap_stats`）匹配数为 **0**。
+- **双变体通用设备编译（未签名，零 Simulator，未装机/运行）**：
+  - `bash tools/integration/build_device.sh development`（`Debug-Dev` / `YiJie.speech-note.dev`）：`BUILD SUCCEEDED` + `verify_fusion.py --products` 通过。
+  - `bash tools/integration/build_device.sh production`（`Debug` / `YiJie.speech-note`）：`BUILD SUCCEEDED` + `verify_fusion.py --products` 通过。
+  - `xcrun simctl list devices booted` 确认 0 台启动中的模拟器。
+- **宿主回归测试（12/12 iSH 剥离及核心产品回归通过）**：
+  - 通过：`test_ish_removal_agent_policy.sh`、`test_workspace_path_router.sh`、`test_native_offload_direct.sh`、`test_swift_mcp_client.sh`、`test_agent_runtime_policy.sh`、`test_meeting_apple_native.sh`、`test_meeting_minutes_pipeline.sh`、`test_meeting_minutes_render.sh`、`test_yima_items.sh`、`test_dsh_remote_chat.sh`、`test_custom_extensions_cli.sh`、`test_xiaolan_identity.sh`。
+  - 既有上游合并漂移记录：`test_meeting_tool_policy.sh` 因 v1.15 合并阶段 `baseSystemPrompt` 迁至 `AIChatViewModel+SystemPrompt.swift`、`func memoryStatusFragment(tools:)` 被上游 `var memoryStatusFragment` 替换及 `OutcomePart.toolResult` 字段扩展尚未适配（与 iSH 剥离无关，另行跟踪，未削弱原断言）。

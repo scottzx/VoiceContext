@@ -11,14 +11,26 @@ import subprocess
 import xml.etree.ElementTree as ET
 
 parser = argparse.ArgumentParser(description='Generate the VoiceContextAgent fusion Xcode project.')
-parser.add_argument(
+ish_group = parser.add_mutually_exclusive_group()
+ish_group.add_argument(
+    '--enable-ish',
+    action='store_true',
+    default=None,
+    help='Re-enable upstream iSH runtime sources/libs/resources for debugging (also enabled via VOICE_ENABLE_ISH=1).',
+)
+ish_group.add_argument(
     '--disable-ish',
     action='store_true',
-    default=os.environ.get('VOICE_DISABLE_ISH', '').strip().lower() in ('1', 'true', 'yes'),
-    help='Strip iSH runtime sources/libs/resources and define DISABLE_ISH_RUNTIME (also enabled via VOICE_DISABLE_ISH=1).',
+    default=None,
+    help='Strip iSH runtime sources/libs/resources and define DISABLE_ISH_RUNTIME (default).',
 )
 ARGS = parser.parse_args()
-DISABLE_ISH = ARGS.disable_ish
+if ARGS.enable_ish:
+    DISABLE_ISH = False
+elif ARGS.disable_ish:
+    DISABLE_ISH = True
+else:
+    DISABLE_ISH = os.environ.get('VOICE_ENABLE_ISH', '').strip().lower() not in ('1', 'true', 'yes')
 
 ROOT = Path(__file__).resolve().parents[2]
 PHONE = ROOT / 'Vendor/Phone/src/ios'
@@ -248,6 +260,7 @@ info['NSMicrophoneUsageDescription']='一芥伙伴使用麦克风录制你主动
 info['NSRemindersFullAccessUsageDescription']='在待办事项中展示和管理你的系统提醒事项，并让你授权的智能体任务使用同一份待办。'
 info['NSCalendarsFullAccessUsageDescription']='在提醒中展示你的系统日历日程和日期标记，供你使用系统界面查看和编辑日程，并支持你授权的智能体日历任务。'
 info['NSLocationWhenInUseUsageDescription']='在你启用录音地点或要求获取当前位置、查询附近地点时使用定位；不授权定位也能按明确地址收藏地点和查看地图。'
+info['NSLocalNetworkUsageDescription']='一芥伙伴访问本地网络以连接局域网或 Tailscale 上的远端助手服务（DSH）与 MCP 服务。'
 for key, value in info.items():
     if key.endswith('UsageDescription') and isinstance(value, str):
         info[key] = value.replace('一伴', '一芥伙伴').replace('听记', '一芥伙伴')
@@ -552,6 +565,12 @@ for tid in p['targets']:
                     ('en', 'Show your system calendar events and date markers in Reminders, let you view and edit events using the system interface, and support calendar tasks you authorize the agent to perform.'),
                     ('zh-Hans', info['NSCalendarsFullAccessUsageDescription']),
                     ('zh-Hant', '在提醒中顯示你的系統行事曆行程和日期標記，供你使用系統介面查看和編輯行程，並支援你授權的智慧體行事曆任務。')]}}
+            entries['NSLocalNetworkUsageDescription'] = {'extractionState': 'manual', 'localizations': {
+                lang: {'stringUnit': {'state': 'translated', 'value': text}}
+                for lang, text in [
+                    ('en', 'Yima accesses your local network to connect to remote assistant services (DSH) and MCP servers on your LAN or Tailscale.'),
+                    ('zh-Hans', info['NSLocalNetworkUsageDescription']),
+                    ('zh-Hant', '一芥伙伴存取區域網路以連線至區域網路或 Tailscale 上的遠端助手服務（DSH）與 MCP 服務。')]}}
         (folder / 'InfoPlist.xcstrings').write_text(json.dumps(
             {'sourceLanguage': 'en', 'strings': entries, 'version': '1.0'}, ensure_ascii=False, indent=2) + '\n')
         bs['YIMA_BRANDING_DIR'] = '$(SRCROOT)/../../../../Integration/Resources/Branding/' + target['name'] + '/' + config['name']
