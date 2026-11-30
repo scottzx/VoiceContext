@@ -4029,6 +4029,39 @@ echo "note: stripped VAD framework ($BEFORE -&gt; $AFTER bytes)"
 			<key>sourceTree</key>
 			<string>&lt;group&gt;</string>
 		</dict>
+		<key>E5REM0001</key>
+		<dict>
+			<key>path</key>
+			<string>SystemReminderStripper.swift</string>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+			<key>sourceTree</key>
+			<string>&lt;group&gt;</string>
+		</dict>
+		<key>E5INL0001</key>
+		<dict>
+			<key>path</key>
+			<string>InlineVoiceInputView.swift</string>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+			<key>sourceTree</key>
+			<string>&lt;group&gt;</string>
+		</dict>
+		<key>E5CPL0001</key>
+		<dict>
+			<key>path</key>
+			<string>CopilotDeviceLoginSheet.swift</string>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+			<key>sourceTree</key>
+			<string>&lt;group&gt;</string>
+		</dict>
 		<key>RCL000214</key>
 		<dict>
 			<key>path</key>
@@ -6805,6 +6838,9 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<array>
 				<string>E5AD0001</string>
 				<string>E5AD0002</string>
+				<string>E5REM0002</string>
+				<string>E5INL0002</string>
+				<string>E5CPL0002</string>
 				<string>E5AD0003</string>
 				<string>E5AD0004</string>
 				<string>E5AD0005</string>
@@ -8491,6 +8527,7 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<key>children</key>
 			<array>
 				<string>E53000011</string>
+				<string>E5REM0001</string>
 				<string>E5VME011</string>
 				<string>E5VMA0011</string>
 				<string>E5VMA0012</string>
@@ -9072,6 +9109,27 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<string>PBXBuildFile</string>
 			<key>fileRef</key>
 			<string>E5AD0011</string>
+		</dict>
+		<key>E5REM0002</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>E5REM0001</string>
+		</dict>
+		<key>E5INL0002</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>E5INL0001</string>
+		</dict>
+		<key>E5CPL0002</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>E5CPL0001</string>
 		</dict>
 		<key>E5AD0002</key>
 		<dict>
@@ -13987,6 +14045,7 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<string>E8AB343B6D865C37CC5E9EDB</string>
 				<string>HB00000000000000000000C0</string>
 				<string>7A302B074A0BE0AFED8EC7E9</string>
+				<string>E5INL0001</string>
 			</array>
 			<key>sourceTree</key>
 			<string>&lt;group&gt;</string>
@@ -14270,6 +14329,7 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<key>children</key>
 			<array>
 				<string>E5D00032</string>
+				<string>E5CPL0001</string>
 				<string>E5KIMIUI2</string>
 				<string>E5D00038</string>
 				<string>E5D00034</string>

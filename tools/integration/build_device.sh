@@ -11,7 +11,7 @@ SIGNING_ARGS=(CODE_SIGNING_ALLOWED=NO)
 for argument in "$@"; do
     case "$argument" in
         development|production) VARIANT="$argument" ;;
-        --signed) SIGNING_ARGS=(-allowProvisioningUpdates CODE_SIGN_STYLE=Automatic CODE_SIGNING_ALLOWED=YES) ;;
+        --signed) SIGNING_ARGS=(CODE_SIGN_STYLE=Automatic CODE_SIGNING_ALLOWED=YES) ;;
         -h|--help) usage; exit 0 ;;
         *) usage >&2; exit 2 ;;
     esac

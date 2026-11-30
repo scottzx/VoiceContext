@@ -169,6 +169,20 @@ for target in [main, record]:
         build_id = uid(target['name'] + ':link:' + product_name)
         o[build_id] = {'isa':'PBXBuildFile', 'productRef':product_id}
         phase(target, 'PBXFrameworksBuildPhase')['files'].append(build_id)
+# The vendored phone build ships FFmpeg as local frameworks that FFmpegOffload
+# references, but the imported project no longer carries their link/embed
+# entries. Re-add them to the app target so the generated project links.
+ffmpeg_frameworks = ['FFmpeg', 'libavcodec', 'libavformat', 'libavutil',
+                     'libavfilter', 'libswresample', 'libswscale']
+for ffmpeg_name in ffmpeg_frameworks:
+    ffmpeg_ref = uid('framework:' + ffmpeg_name)
+    o[ffmpeg_ref] = {'isa':'PBXFileReference', 'name':ffmpeg_name + '.framework',
+                     'path':'../../deps/frameworks/' + ffmpeg_name + '.framework',
+                     'sourceTree':'<group>', 'lastKnownFileType':'wrapper.framework'}
+    if not any(ffmpeg_ref in group.get('children', []) for group in o.values() if group['isa'] == 'PBXGroup'):
+        o[p['mainGroup']]['children'].append(ffmpeg_ref)
+    add(main, 'PBXFrameworksBuildPhase', ffmpeg_ref)
+    embed_file(embed, ffmpeg_ref)
 # Embed the original recording widget in addition to existing Agent extensions.
 extensions=next(o[x] for x in main['buildPhases'] if o[x].get('name')=='Embed Foundation Extensions')
 embed_file(extensions,o[widget_id]['productReference'])
@@ -187,6 +201,12 @@ for path,kind in [(ROOT/'Integration/Resources/Localizable.xcstrings','text.json
                   (ROOT/'Integration/Resources/Assets.xcassets','folder.assetcatalog'),
                   (ROOT/'speech_note/speech_note/VoiceContextPack.zip','archive.zip')]:
     if path.exists(): add(main,'PBXResourcesBuildPhase',ref(path,kind))
+# The iSH Linux runtime ships as locally built artifacts, so a missing rootfs
+# means the native dependency build never ran; fail before producing a broken app.
+for path,kind in [(ROOT/'Vendor/Phone/deps/resources/alpine-rootfs.zip','archive.zip'),
+                  (ROOT/'Vendor/Phone/deps/resources/RootfsPatch.bundle','wrapper.plug-in')]:
+    assert path.exists(), f'Missing native runtime artifact; run Vendor/Phone/deps/build_ish.sh: {path}'
+    add(main,'PBXResourcesBuildPhase',ref(path,kind))
 # Keep the download manifest and attribution in the app; weights are fetched on demand.
 for path in sorted((ROOT/'speech_note/speech_note/ModelResources').iterdir()):
     if path.is_file() and (path.name == 'ModelManifest.json' or path.suffix in {'.txt', '.md'}):
@@ -228,6 +248,9 @@ with (ROOT/'Integration/Info.plist').open('wb') as f: plistlib.dump(info,f)
 with (PHONE/'Minis.entitlements').open('rb') as f: ent=plistlib.load(f)
 with (ROOT/'speech_note/speech_note/speech_note.entitlements').open('rb') as f: ve=plistlib.load(f)
 ent.update(ve)
+# The local signing profile carries no Push capability, so upstream's Push
+# entitlement would fail every local install. Keep Push out of the product.
+ent.pop('aps-environment', None)
 ent['com.apple.developer.icloud-services']=['CloudDocuments','CloudKit']
 ent['com.apple.developer.icloud-container-identifiers']=['iCloud.YiJie.speech-note','iCloud.YiJie.speech-note.agent']
 ent['com.apple.developer.ubiquity-container-identifiers']=['iCloud.YiJie.speech-note','iCloud.YiJie.speech-note.agent']

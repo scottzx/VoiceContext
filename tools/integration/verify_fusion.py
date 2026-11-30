@@ -137,9 +137,15 @@ for native_target in [x for x in fusion.values() if x.get('isa') == 'PBXNativeTa
         assert plistlib.loads(path.read_bytes())['NSExtension']['NSExtensionFileProviderDocumentGroup'] == 'group.YiJie.speech-note.dev.agent'
 manifest = json.loads((ROOT / 'tools/integration/phone-source-manifest.json').read_text())
 modified = []
+removed = []
 for relative, digest in manifest['files'].items():
     file = PHONE / relative
-    assert file.is_file(), f'Missing imported source: {relative}'
+    # The manifest keeps the first-import fingerprints and is never recomputed,
+    # so an upstream merge may legitimately remove or move an imported file.
+    # Report that drift instead of failing the audit; a changed file stays a patch.
+    if not file.is_file():
+        removed.append(relative)
+        continue
     if hashlib.sha256(file.read_bytes()).hexdigest() != digest: modified.append(relative)
 
 if args.check_cache:
@@ -226,8 +232,9 @@ if args.products:
         if key.endswith('UsageDescription'):
             assert not any(old in value for old in ['听记', '一伴', 'VoiceContext']), f'Old product permission text: {key}'
 
-print(json.dumps({'sourceFilesPresent': len(manifest['files']),
+print(json.dumps({'sourceFilesPresent': len(manifest['files']) - len(removed),
                   'phoneCompilationInputsPreserved': len(members(upstream, original, 'PBXSourcesBuildPhase')),
                   'identityAndContainers': 'passed', 'deviceProduct': 'passed' if args.products else 'not requested',
                   'variant': args.variant,
+                  'upstreamRemovedSources': sorted(removed),
                   'localSourcePatches': sorted(modified)}, ensure_ascii=False, indent=2))
