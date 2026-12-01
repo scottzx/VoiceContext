@@ -24,7 +24,15 @@ ish_group.add_argument(
     default=None,
     help='Strip iSH runtime sources/libs/resources and define DISABLE_ISH_RUNTIME (default).',
 )
+parser.add_argument(
+    '--simulator',
+    action='store_true',
+    default=False,
+    help='Enable iphonesimulator builds (omits device-only FFmpeg/Rclone links; for guarded single-simulator testing only).',
+)
 ARGS = parser.parse_args()
+SIMULATOR_MODE = bool(ARGS.simulator)
+TARGET_PLATFORMS = 'iphoneos iphonesimulator' if SIMULATOR_MODE else 'iphoneos'
 if ARGS.enable_ish:
     DISABLE_ISH = False
 elif ARGS.disable_ish:
@@ -159,7 +167,7 @@ for cid in o[record['buildConfigurationList']]['buildConfigurations']:
     bs.update(PRODUCT_NAME='VoiceRecording', PRODUCT_MODULE_NAME='VoiceRecording', PRODUCT_BUNDLE_IDENTIFIER='YiJie.speech-note.VoiceRecording',
               GENERATE_INFOPLIST_FILE='YES', DEFINES_MODULE='YES', SKIP_INSTALL='YES', MACH_O_TYPE='mh_dylib',
               DYLIB_INSTALL_NAME_BASE='@rpath',
-              SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) VOICE_AGENT_FUSION', SUPPORTED_PLATFORMS='iphoneos', SDKROOT='iphoneos')
+              SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) VOICE_AGENT_FUSION', SUPPORTED_PLATFORMS=TARGET_PLATFORMS, SDKROOT='iphoneos')
 
 # Framework links and dependency edges.
 for tid in [record_id, widget_id]:
@@ -198,21 +206,39 @@ for target in [main, record]:
 # entries. Re-add them to the app target so the generated project links.
 ffmpeg_frameworks = ['FFmpeg', 'libavcodec', 'libavformat', 'libavutil',
                      'libavfilter', 'libswresample', 'libswscale']
-for ffmpeg_name in ffmpeg_frameworks:
-    ffmpeg_ref = uid('framework:' + ffmpeg_name)
-    o[ffmpeg_ref] = {'isa':'PBXFileReference', 'name':ffmpeg_name + '.framework',
-                     'path':'../../deps/frameworks/' + ffmpeg_name + '.framework',
-                     'sourceTree':'<group>', 'lastKnownFileType':'wrapper.framework'}
-    if not any(ffmpeg_ref in group.get('children', []) for group in o.values() if group['isa'] == 'PBXGroup'):
-        o[p['mainGroup']]['children'].append(ffmpeg_ref)
-    add(main, 'PBXFrameworksBuildPhase', ffmpeg_ref)
-    embed_file(embed, ffmpeg_ref)
+if SIMULATOR_MODE:
+    # Device-only FFmpeg/Rclone archives have no iphonesimulator slice; FFmpegOffload
+    # and RcloneBridge provide clean #if TARGET_OS_SIMULATOR stubs for simulator runs.
+    device_only_names = {f'{n}.framework' for n in ffmpeg_frameworks} | {f'{n}.xcframework' for n in ffmpeg_frameworks} | {'Rclone.xcframework'}
+    for phid in main['buildPhases']:
+        ph = o[phid]
+        if ph['isa'] in ('PBXFrameworksBuildPhase', 'PBXCopyFilesBuildPhase'):
+            kept_files = []
+            for bid in ph.get('files', []):
+                fref = o[bid].get('fileRef')
+                if fref and fref in o:
+                    fpath = o[fref].get('path', '')
+                    fname = o[fref].get('name', '') or Path(fpath).name
+                    if fname in device_only_names or Path(fpath).name in device_only_names:
+                        continue
+                kept_files.append(bid)
+            ph['files'] = kept_files
+else:
+    for ffmpeg_name in ffmpeg_frameworks:
+        ffmpeg_ref = uid('framework:' + ffmpeg_name)
+        o[ffmpeg_ref] = {'isa':'PBXFileReference', 'name':ffmpeg_name + '.framework',
+                         'path':'../../deps/frameworks/' + ffmpeg_name + '.framework',
+                         'sourceTree':'<group>', 'lastKnownFileType':'wrapper.framework'}
+        if not any(ffmpeg_ref in group.get('children', []) for group in o.values() if group['isa'] == 'PBXGroup'):
+            o[p['mainGroup']]['children'].append(ffmpeg_ref)
+        add(main, 'PBXFrameworksBuildPhase', ffmpeg_ref)
+        embed_file(embed, ffmpeg_ref)
 # Embed the original recording widget in addition to existing Agent extensions.
 extensions=next(o[x] for x in main['buildPhases'] if o[x].get('name')=='Embed Foundation Extensions')
 embed_file(extensions,o[widget_id]['productReference'])
 for cid in o[o[widget_id]['buildConfigurationList']]['buildConfigurations']:
     bs=o[cid]['buildSettings'];bs['INFOPLIST_FILE']='$(SRCROOT)/../../../../speech_note/RecordWidget/Info.plist'
-    bs['SUPPORTED_PLATFORMS']='iphoneos';bs['SDKROOT']='iphoneos'
+    bs['SUPPORTED_PLATFORMS']=TARGET_PLATFORMS;bs['SDKROOT']='iphoneos'
 # Voice resources are app resources because legacy loaders use Bundle.main.
 resources=phase(main,'PBXResourcesBuildPhase')
 for bid in list(resources['files']):
@@ -287,7 +313,7 @@ for tid in p['targets']:
     for cid in o[t['buildConfigurationList']]['buildConfigurations']:
         bs=o[cid]['buildSettings']
         bs['IPHONEOS_DEPLOYMENT_TARGET']='18.0'
-        bs['SUPPORTED_PLATFORMS']='iphoneos'
+        bs['SUPPORTED_PLATFORMS']=TARGET_PLATFORMS
         bs['SDKROOT']='iphoneos'
         original_configuration = next(vo[x]['buildSettings'] for x in vo[vo[record_id]['buildConfigurationList']]['buildConfigurations']
                                       if vo[x]['name'] == o[cid]['name'])

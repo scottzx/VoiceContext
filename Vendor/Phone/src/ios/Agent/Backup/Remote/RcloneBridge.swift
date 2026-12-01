@@ -38,10 +38,15 @@ enum RcloneBridge {
     /// Idempotent. Must run before any RPC; safe to call from anywhere.
     static func initializeIfNeeded() {
         guard !initialised else { return }
+        #if targetEnvironment(simulator)
+        initialised = true
+        logger.info("[Rclone] unavailable on iOS Simulator")
+        #else
         MinisRcloneInitialize()
         initialised = true
         applyGlobalOptions()
         logger.info("[Rclone] initialised")
+        #endif
     }
 
     /// rclone's defaults are tuned for a desktop batch job, not a phone.
@@ -146,6 +151,9 @@ enum RcloneBridge {
     @discardableResult
     private static func rpcUnchecked(_ method: String,
                                      _ params: [String: Any] = [:]) throws -> [String: Any] {
+        #if targetEnvironment(simulator)
+        throw RPCError(status: 501, payload: "{\"error\":\"rclone is only available on physical iOS devices\"}")
+        #else
         let input = String(data: try JSONSerialization.data(withJSONObject: params),
                            encoding: .utf8) ?? "{}"
         let cMethod = strdup(method)
@@ -162,13 +170,16 @@ enum RcloneBridge {
               let obj = try? JSONSerialization.jsonObject(with: d) as? [String: Any]
         else { return [:] }
         return obj
+        #endif
     }
 
     /// One RPC call. `params` is encoded to JSON; the reply is decoded from it.
     @discardableResult
     static func rpc(_ method: String, _ params: [String: Any] = [:]) throws -> [String: Any] {
         initializeIfNeeded()
-
+        #if targetEnvironment(simulator)
+        throw RPCError(status: 501, payload: "{\"error\":\"rclone is only available on physical iOS devices\"}")
+        #else
         let input = String(
             data: try JSONSerialization.data(withJSONObject: params),
             encoding: .utf8) ?? "{}"
@@ -194,6 +205,7 @@ enum RcloneBridge {
               let obj = try? JSONSerialization.jsonObject(with: d) as? [String: Any]
         else { return [:] }
         return obj
+        #endif
     }
 
     /// Stage 0 smoke test: prove the Go runtime starts and answers on-device.

@@ -83,12 +83,9 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 ## iOS Runtime Verification
 
-**Never use an iOS Simulator in this project.**
-
-- Do not create, boot, launch, or run an iOS Simulator.
-- Do not select a simulator as a build, test, preview, or verification destination.
-- Run the app or tests on a physical iOS device only after the user gives explicit authorization for that run.
-- Without explicit authorization for a physical-device run, limit verification to static inspection and non-runtime checks.
+- **Single-Simulator Limit (Strict)**: iOS Simulator testing is permitted **only** through `tools/integration/sim_guard.sh` / `tools/integration/test_simulator.sh`, which enforces a host-wide lock (`/tmp/voice_type_ios_simulator.lock`) and guarantees **at most 1 booted iOS Simulator across all branches, worktrees, and subagents at any time**. Never create extra simulators or boot a second simulator directly with `simctl` / `xcodebuild`; shut the simulator down after tests complete to protect host memory.
+- Run the app or tests on a physical iOS device only after the user gives explicit authorization for that run (use `tools/integration/deploy_device.sh` to install the isolated `YiJie.speech-note.dev` variant without touching production `YiJie.speech-note`).
+- Without explicit authorization for a physical-device run, limit device verification to `generic/platform=iOS` builds (`tools/integration/build_device.sh`), host test suites, and guarded single-simulator tests.
 
 ## Packaging and Build Artifacts
 

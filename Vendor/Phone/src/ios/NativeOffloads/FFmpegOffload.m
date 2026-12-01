@@ -10,6 +10,19 @@
 
 #import <Foundation/Foundation.h>
 #import "NativeOffloadUtils.h"
+#include <TargetConditionals.h>
+#if TARGET_OS_SIMULATOR
+int ffmpeg_offload_execute_direct_io(int argc, char **argv, int stdin_fd, int stdout_fd, int stderr_fd) {
+    (void)argc; (void)argv; (void)stdin_fd; (void)stdout_fd;
+    if (stderr_fd >= 0) {
+        dprintf(stderr_fd, "ffmpeg is only available on physical iOS devices.\n");
+    }
+    return 1;
+}
+#if !DISABLE_ISH_RUNTIME
+void ffmpeg_offload_register(void) {}
+#endif
+#else
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -547,3 +560,4 @@ void ffmpeg_offload_register(void) {
     }
 }
 #endif
+#endif /* TARGET_OS_SIMULATOR */
