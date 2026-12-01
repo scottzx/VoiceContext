@@ -166,19 +166,17 @@ extension AIChatView {
         }
         guard url.scheme == "minis" else { return .systemAction }
 
+        #if !DISABLE_ISH_RUNTIME
         // Terminal deep link: minis://open_terminal?init_command=...
         if url.host == "open_terminal" {
-            #if DISABLE_ISH_RUNTIME
-            minisLogger.info("[MinisLink] ignored open_terminal link — terminal runtime is disabled")
-            #else
             let comps = URLComponents(url: url, resolvingAgainstBaseURL: false)
             let initCmd = comps?.queryItems?.first(where: { $0.name == "init_command" })?.value
             let dl = DeepLinkCoordinator.shared
             dl.terminalInitCommand = initCmd
             dl.showTerminal = true
-            #endif
             return .handled
         }
+        #endif
         // View deep links: minis://views/alarm
         if url.host == "views" && url.path == "/alarm" {
             DeepLinkCoordinator.shared.showAlarmList = true

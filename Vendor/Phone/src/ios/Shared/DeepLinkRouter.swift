@@ -71,14 +71,12 @@ enum DeepLinkRouter {
                 coord.showAlarmList = true
             }
 
+        #if !DISABLE_ISH_RUNTIME
         case "open_terminal":
-            #if DISABLE_ISH_RUNTIME
-            deepLinkLog.info("ignored open_terminal deep link — terminal runtime is disabled")
-            #else
             let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
             coord.terminalInitCommand = components?.queryItems?.first(where: { $0.name == "init_command" })?.value
             coord.showTerminal = true
-            #endif
+        #endif
 
         case "open":
             handleWebAppLauncherReturn(url: url)

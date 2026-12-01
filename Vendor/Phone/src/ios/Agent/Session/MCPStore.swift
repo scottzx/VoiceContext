@@ -93,7 +93,9 @@ final class MCPStore: ObservableObject {
     private static let SQLITE_TRANSIENT_DB = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
     private init() {
+        #if !DISABLE_ISH_RUNTIME
         Self.migrateLegacyServersFile()
+        #endif
         openDatabase()
         createTables()
         load()
@@ -119,6 +121,7 @@ final class MCPStore: ObservableObject {
         AIChatViewModel.minisMcpServersPersistentDir.appendingPathComponent("servers.json")
     }
 
+    #if !DISABLE_ISH_RUNTIME
     /// Pre-mount-mechanism location: a real file inside the rootfs data tree
     /// (invisible to the guest unless registered in fakefs meta.db — the bug
     /// that motivated the move). Kept only for one-time migration.
@@ -174,6 +177,7 @@ final class MCPStore: ObservableObject {
             logger.error("[Migrate] FAILED \(oldURL.path) -> \(newURL.path): \(error.localizedDescription)")
         }
     }
+    #endif
 
     /// Local file mtime of servers.json (epoch), or nil if absent — fallback
     /// clock for entries that predate the per-entry updatedAt field.

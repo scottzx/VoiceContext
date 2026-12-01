@@ -264,12 +264,6 @@ struct MinisApp: App {
             // before that query runs; both are idempotent and actor-serialised.
             await ChatStore.shared.runDeferredMigrations()
             await ChatStore.shared.sweepZombieChildSessions()
-            #if DISABLE_ISH_RUNTIME
-            let removedLegacyRootfs = WorkspacePathRouter.cleanupLegacyAlpineRootfsIfPresent()
-            if !removedLegacyRootfs.isEmpty {
-                lifecycleLog.info("[Storage] removed legacy alpine-rootfs leftovers: \(removedLegacyRootfs.joined(separator: ", "))")
-            }
-            #endif
         }
     }
 

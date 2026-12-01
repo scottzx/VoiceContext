@@ -251,6 +251,7 @@ expect(
     "WorkspacePathRouterBridge denies mcp-servers"
 )
 
+#if !DISABLE_ISH_RUNTIME
 // 9. cleanupLegacyAlpineRootfsIfPresent removes alpine-rootfs & .alpine-rootfs-broken-* only
 let docsDir = rootDir.appendingPathComponent("Documents", isDirectory: true)
 try fm.createDirectory(at: docsDir, withIntermediateDirectories: true)
@@ -277,7 +278,8 @@ expect(fm.fileExists(atPath: siblingFile.path), "sibling file preserved")
 // Second run is idempotent
 let removedSecond = WorkspacePathRouter.cleanupLegacyAlpineRootfsIfPresent(documentsDirectory: docsDir)
 expectEqual(removedSecond, [], "second cleanup is a no-op")
+#endif
 
-print("PASS: WorkspacePathRouter unit tests (per-session, global, mcp-servers denial, traversal denial, external mounts RO/RW, minis:// double-encoding, reverse mapping, native offload bridge, legacy rootfs cleanup)")
+print("PASS: WorkspacePathRouter unit tests (per-session, global, mcp-servers denial, traversal denial, external mounts RO/RW, minis:// double-encoding, reverse mapping, native offload bridge)")
     }
 }

@@ -361,6 +361,7 @@ public final class WorkspacePathRouter: @unchecked Sendable {
         return roots
     }
 
+    #if !DISABLE_ISH_RUNTIME
     // MARK: - Legacy Rootfs Cleanup
 
     /// Safely removes legacy `alpine-rootfs` and `.alpine-rootfs-broken-*` directories
@@ -389,6 +390,7 @@ public final class WorkspacePathRouter: @unchecked Sendable {
         }
         return removed
     }
+    #endif
 
     // MARK: - Private Helpers
 

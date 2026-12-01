@@ -330,8 +330,13 @@ if args.products:
         if path.name in ISH_APP_BLACKLIST_NAMES
     ]
     assert not forbidden_bundled, f'Forbidden iSH artifacts found in app bundle: {forbidden_bundled}'
-    # Zero-iSH binary symbol compliance: scan main executable (and any top-level debug dylib) via nm -gU and nm.
+    # Zero-iSH binary symbol & string compliance: scan main executable (and any top-level debug dylib).
     symbol_targets = [app / info['CFBundleExecutable'], *sorted(app.glob('*.dylib'))]
+    forbidden_binary_strings = (
+        'alpine-rootfs', 'RootfsPatch', 'libish', 'ISHKernel', 'ISHShellExecutor',
+        'become_first_process', 'AOJIT', 'aojit_', 'SLIRP', 'minis-mcp-cli',
+        'apk add', 'open_terminal', 'ISHTerminalView', 'RootfsManager', 'ISHExecutionCoordinator',
+    )
     for bin_path in symbol_targets:
         if not bin_path.is_file():
             continue
@@ -340,6 +345,10 @@ if args.products:
             for line in nm_out.splitlines():
                 for sym in ISH_FORBIDDEN_SYMBOLS:
                     assert sym not in line, f'Forbidden iSH symbol ({sym}) found in {bin_path.name} (nm {" ".join(nm_flags)}): {line}'
+        strings_out = subprocess.check_output(['strings', str(bin_path)], text=True, errors='ignore')
+        for line in strings_out.splitlines():
+            for token in forbidden_binary_strings:
+                assert token not in line, f'Forbidden iSH string ({token}) found in {bin_path.name}: {line}'
     assert json.loads((app / 'ModelManifest.json').read_text()) == model_manifest
     for name in model_resource_names - {'ModelManifest.json'}:
         assert (app / name).read_bytes() == (model_root / name).read_bytes(), f'Model attribution changed: {name}'
