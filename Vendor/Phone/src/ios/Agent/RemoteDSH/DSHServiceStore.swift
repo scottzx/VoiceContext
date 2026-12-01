@@ -156,6 +156,8 @@ final class DSHServiceStore: ObservableObject {
         }
         defaults.set(data, forKey: Self.servicesKey)
         services = updated
+        // The shared catalog client still holds the previous credential.
+        DSHCatalogClients.discard(origin: service.url.absoluteString, token: token ?? "")
         if token != nil {
             NotificationCenter.default.post(name: Notification.Name("Yima.dshServiceCredentialsDidChange"),
                                             object: service.id.uuidString)
@@ -177,6 +179,7 @@ final class DSHServiceStore: ObservableObject {
         }
         defaults.set(data, forKey: Self.servicesKey)
         services = updated
+        DSHCatalogClients.discard(origin: service.url.absoluteString, token: previousToken ?? "")
         if selectedServiceID == id { selectedServiceID = nil }
     }
 

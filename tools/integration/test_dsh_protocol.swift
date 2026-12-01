@@ -33,8 +33,35 @@ struct DSHProtocolTests {
         try orderedContentTests()
         fileReadOutputTests()
         try wireTests()
+        reconnectPolicyTests()
         try await httpTests()
         print("DSH offline protocol tests passed")
+    }
+
+    /// A dropped socket must not spend a token exchange on every retry.
+    static func reconnectPolicyTests() {
+        var policy = DSHReconnectPolicy()
+        precondition(policy.shouldReuseCredential(hasCookie: true),
+                     "The first reconnect after a drop may reuse the cookie")
+        precondition(!policy.shouldReuseCredential(hasCookie: false),
+                     "Without a cookie there is nothing to reuse")
+        policy.credentialRejected()
+        precondition(!policy.shouldReuseCredential(hasCookie: true),
+                     "A rejected credential must not be offered again")
+        policy.connected()
+        precondition(policy.shouldReuseCredential(hasCookie: true),
+                     "A successful connection restores reuse")
+
+        precondition(DSHClientError.unauthorized.poisonsCredential)
+        precondition(DSHClientError.invalidAddress.poisonsCredential)
+        precondition(DSHClientError.remote("AUTH_INVALID", "").poisonsCredential)
+        precondition(DSHClientError.remote("TOKEN_EXPIRED", "").poisonsCredential)
+        precondition(!DSHClientError.remote("rate_limited", "").poisonsCredential,
+                     "A throttled Host keeps its credential")
+        precondition(!DSHClientError.remote("session/writer-held", "Busy").poisonsCredential,
+                     "A busy Host keeps its credential")
+        precondition(!DSHClientError.historyGap.poisonsCredential,
+                     "A history gap is repaired by reading again")
     }
 
     static func event(_ seq: Int, _ type: String, _ data: [String: Any], surface: Any? = nil) -> [String: Any] {

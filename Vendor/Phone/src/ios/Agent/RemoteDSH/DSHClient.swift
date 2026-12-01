@@ -8,6 +8,21 @@ private final class DSHRedirectPolicy: NSObject, URLSessionTaskDelegate {
     }
 }
 
+/// Decides whether a reconnect may reuse the credential that named the retired socket.
+///
+/// A Peer owns at most one socket and is retired when that socket closes, so a
+/// reused cookie may be rejected. The first attempt after a drop still tries it:
+/// when the Host kept the Peer (a silent network drop) that saves a full token
+/// exchange; when it did not, the rejection costs one fast attempt and the next
+/// round authenticates without spending a retry slot.
+struct DSHReconnectPolicy {
+    private var reuseAllowed = true
+
+    mutating func shouldReuseCredential(hasCookie: Bool) -> Bool { hasCookie && reuseAllowed }
+    mutating func credentialRejected() { reuseAllowed = false }
+    mutating func connected() { reuseAllowed = true }
+}
+
 /// Native client for the installed DSH 0.2.1-rc.2 HTTP RPC and WebSocket mux.
 @MainActor
 final class DSHClient {
@@ -54,7 +69,7 @@ final class DSHClient {
         if cookie != nil {
             do {
                 // Verify admission without scanning every persisted conversation.
-                _ = try await rawRPC("session/canOpenWorkspacePath", arguments: [:])
+                try await verifyAdmission()
                 return
             } catch DSHClientError.unauthorized { cookie = nil }
         }
@@ -240,6 +255,14 @@ final class DSHClient {
                           allowReauthentication: false)
     }
 
+    /// Confirms the stored cookie still admits this client.
+    ///
+    /// It is a single cheap call, never a scan of the conversation history.
+    private func verifyAdmission() async throws {
+        guard cookie != nil else { throw DSHClientError.unauthorized }
+        _ = try await rawRPC("session/canOpenWorkspacePath", arguments: [:])
+    }
+
     private func authenticate() async throws {
         guard ["http", "https"].contains(baseURL.scheme?.lowercased() ?? ""), baseURL.host != nil,
               baseURL.user == nil, baseURL.password == nil, baseURL.query == nil, baseURL.fragment == nil else {
@@ -251,7 +274,18 @@ final class DSHClient {
         guard let url = components?.url else { throw DSHClientError.invalidAddress }
         let (_, response) = try await session.data(for: URLRequest(url: url))
         guard let response = response as? HTTPURLResponse else { throw DSHClientError.invalidResponse }
-        guard response.statusCode == 302 else { throw DSHClientError.unauthorized }
+        guard response.statusCode == 302 else {
+            // Only a rejected credential means the token is stale. A 404 is an
+            // address that is not DSH Web at all, and 5xx is a broken Host;
+            // reporting either as "login expired" sends the user down the
+            // wrong path.
+            switch response.statusCode {
+            case 401, 403: throw DSHClientError.unauthorized
+            case 404: throw DSHClientError.notADSHWebService
+            default: throw DSHClientError.remote("http/\(response.statusCode)",
+                                                 NSLocalizedString("远程服务请求失败", comment: "DSH remote chat"))
+            }
+        }
         let headers = response.allHeaderFields.reduce(into: [String: String]()) { result, item in
             if let key = item.key as? String, let value = item.value as? String { result[key] = value }
         }
@@ -334,12 +368,28 @@ final class DSHClient {
 
     private func observe(sessionID: String, lifetime: UUID) async {
         var retries = 0
+        var policy = DSHReconnectPolicy()
         while !Task.isCancelled, generation == lifetime {
             do {
                 // /connect v2 cookies name one process-local API Peer. A Peer owns at most
-                // one socket and is retired when that socket closes, so every physical
-                // observation gets its own credential rather than sharing another chat's.
-                try await authenticate()
+                // one socket and is retired when that socket closes. Reusing the cookie
+                // is still worth one attempt: a silent network drop keeps the Peer
+                // alive and saves a full token exchange. A rejection then costs one
+                // fast attempt and the next round authenticates for real.
+                if policy.shouldReuseCredential(hasCookie: cookie != nil) {
+                    do {
+                        try await verifyAdmission()
+                        policy.connected()
+                    } catch DSHClientError.unauthorized {
+                        policy.credentialRejected()
+                        cookie = nil
+                        try await authenticate()
+                        policy.connected()
+                    }
+                } else {
+                    try await authenticate()
+                    policy.connected()
+                }
                 try Task.checkCancellation()
                 guard generation == lifetime else { return }
                 var url = URLComponents(url: endpoint("api/remote.mux"), resolvingAgainstBaseURL: false)!
@@ -414,6 +464,12 @@ final class DSHClient {
                         return
                     }
                 }
+                // A rejected upgrade means the Peer behind this cookie is gone.
+                // The next round must exchange the token again.
+                if Self.isCredentialRejection(error) {
+                    policy.credentialRejected()
+                    cookie = nil
+                }
                 retries += 1
                 guard retries <= 6 else {
                     state = .disconnected
@@ -482,6 +538,16 @@ final class DSHClient {
         @unknown default: throw DSHClientError.invalidResponse
         }
         return try DSHWire.decode(data)
+    }
+
+    /// True when the server refused the credential rather than the connection.
+    ///
+    /// A retired Peer answers the upgrade with 401, which surfaces as an
+    /// authentication URL error rather than a DSH error.
+    static func isCredentialRejection(_ error: Error) -> Bool {
+        let code = (error as NSError).code
+        return code == NSURLErrorUserAuthenticationRequired || code == NSURLErrorUserCancelledAuthentication
+            || code == NSURLErrorBadServerResponse
     }
 
     private func applyControl(_ value: [String: Any], sessionID: String) {

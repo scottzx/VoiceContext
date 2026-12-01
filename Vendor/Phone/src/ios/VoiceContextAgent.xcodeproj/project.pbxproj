@@ -4606,6 +4606,7 @@ echo "note: stripped VAD framework ($BEFORE -&gt; $AFTER bytes)"
 				<string>AE64C4D48D4044436E46539D</string>
 				<string>AE64D4CAC77BBA4762ECD34A</string>
 				<string>8D2CB404C530DFEED153D34D</string>
+				<string>D5C4A17E9B0247C1A8F3E612</string>
 				<string>9C1579BB1BAA7FF19C67BCEC</string>
 				<string>A166402DE5B5779AB8C93DBD</string>
 				<string>88256A3E49D574E57ABAD120</string>
@@ -8645,6 +8646,7 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 				<string>0353FA486F79E412CB320A56</string>
 				<string>9440CF2CFF0947253263EF05</string>
 				<string>F72CD7594FA8DB9FEDAAB212</string>
+				<string>12E2AE7C625E204D64F2B049</string>
 				<string>69C7E5843E11111AA3FD5992</string>
 				<string>7775BB31DD9246704F70808F</string>
 				<string>4AC883BBD7C32C081D895325</string>
@@ -21763,6 +21765,24 @@ if [ ! -f "$OUT" ] || ! cmp -s "$TMP" "$OUT"; then mv "$TMP" "$OUT"; else rm -f 
 			<string>PBXBuildFile</string>
 			<key>fileRef</key>
 			<string>8D2CB404C530DFEED153D34D</string>
+		</dict>
+		<key>D5C4A17E9B0247C1A8F3E612</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>path</key>
+			<string>Agent/RemoteDSH/DSHCatalogClients.swift</string>
+			<key>sourceTree</key>
+			<string>SOURCE_ROOT</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+		</dict>
+		<key>12E2AE7C625E204D64F2B049</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>D5C4A17E9B0247C1A8F3E612</string>
 		</dict>
 		<key>9C1579BB1BAA7FF19C67BCEC</key>
 		<dict>
